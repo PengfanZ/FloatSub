@@ -114,6 +114,14 @@ public struct Captions: Equatable, Sendable {
     public private(set) var translation = ""
     private var finished = false
     private var pendingSource: String?
+    private var draft = Draft()
+
+    /// The newest translated draft of the line being spoken.
+    private struct Draft: Equatable, Sendable {
+        var text = ""
+        var changedLine = false
+        var heldBack = false
+    }
 
     public init(source: String = "", translation: String = "") {
         self.source = source
@@ -146,8 +154,26 @@ public struct Captions: Equatable, Sendable {
 
     /// While a new translation is being written, keeps the older one until the new one is longer,
     /// so the text grows instead of starting over.
-    public mutating func translate(_ text: String, complete: Bool) {
+    public mutating func translate(_ output: String, complete: Bool, draftTarget: CaptionLanguage? = nil) {
+        var text = output
+        // Stream the first draft immediately. On later drafts, reveal what two
+        // translations agree on. A finished audio clip always bypasses this filter.
+        if let target = draftTarget {
+            let prior = draft
+            if complete { draft = Draft(text: output) }
+            if !prior.text.isEmpty {
+                text = Self.agreement(prior.text, output, complete: complete, target: target)
+                if text.isEmpty || translation.hasPrefix(text) {
+                    // Hold back one draft at most. When word order keeps changing,
+                    // drafts may never agree, and the line would freeze.
+                    guard complete, !prior.changedLine, !Self.words(translation).hasPrefix(Self.words(output)) else { return }
+                    guard prior.heldBack else { return draft.heldBack = true }
+                    text = output
+                }
+            }
+        }
         guard (complete && !text.isEmpty) || text.count > translation.count else { return }
+        if !complete { draft.changedLine = true }
         if let pendingSource {
             source = pendingSource
             self.pendingSource = nil
@@ -155,7 +181,36 @@ public struct Captions: Equatable, Sendable {
         translation = text
     }
 
+    private static func words(_ text: String) -> String {
+        text.filter { !$0.isWhitespace && !$0.isPunctuation }
+    }
+
+    /// The start that two drafts share, without stopping inside a word or number.
+    private static func agreement(_ previous: String, _ current: String, complete: Bool, target: CaptionLanguage) -> String {
+        // Compare whole graphemes, including in scripts without word spaces.
+        let drafts = [Array(previous), Array(current)]
+        var end = zip(drafts[0], drafts[1]).prefix { $0 == $1 }.count
+        let spaced = !["zh-Hans", "zh-Hant", "yue", "ja", "th"].contains(target.id)
+        // Those scripts still mix in numbers and Latin names.
+        func inWord(_ c: Character) -> Bool {
+            c.isNumber || (c.isLetter && (spaced || c.unicodeScalars.allSatisfy { $0.value < 0x250 }))
+        }
+        func joins(_ text: [Character], _ i: Int) -> Bool {
+            i > 0 && i + 1 < text.count && ".,:/-'’".contains(text[i]) && inWord(text[i - 1]) && inWord(text[i + 1])
+        }
+        func splits(_ text: [Character]) -> Bool {
+            guard end > 0 else { return false }
+            // More of this word may still be on its way.
+            guard end < text.count else { return !complete && text == drafts[1] && inWord(text[end - 1]) }
+            return (inWord(text[end - 1]) || joins(text, end - 1)) && (inWord(text[end]) || joins(text, end))
+        }
+        while drafts.contains(where: splits) { end -= 1 }
+        while end > 0, case let c = drafts[1][end - 1], c.isWhitespace || (c.isPunctuation && !"%％".contains(c)) { end -= 1 }
+        return String(drafts[1][..<end])
+    }
+
     public mutating func finish() {
+        draft = Draft()
         // An empty final result must not promote a superseded draft to history.
         if let pendingSource {
             source = pendingSource
@@ -167,6 +222,7 @@ public struct Captions: Equatable, Sendable {
 
     /// Removes a draft that turned out to have no words.
     public mutating func discard() {
+        draft = Draft()
         pendingSource = nil
         source = ""
         translation = ""

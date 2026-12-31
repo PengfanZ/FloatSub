@@ -115,7 +115,10 @@ final class Session: ObservableObject {
                             guard !outdated() else { break }
                             // A partial translation can invert a sentence before its last token.
                             if translateDrafts || translation.complete {
-                                update { $0.translate(translation.text, complete: translation.complete) }
+                                update {
+                                    $0.translate(translation.text, complete: translation.complete,
+                                                 draftTarget: clip.finished ? nil : target)
+                                }
                             }
                         }
                         try Task.checkCancellation()
