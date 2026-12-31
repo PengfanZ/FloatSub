@@ -45,6 +45,12 @@ public struct CaptionLanguage: Identifiable, Sendable {
             ?? "spoken"
     }
 
+    /// The subtitle language to start with, from the Mac's preferred languages.
+    public static func firstSubtitles(for preferences: [String]) -> String {
+        // English comes first because macOS returns the first choice when nothing matches.
+        Bundle.preferredLocalizations(from: ["en"] + subtitles.map(\.id), forPreferences: preferences).first ?? "en"
+    }
+
     /// The name to show in the app. Prompts keep the English `name`.
     public static func displayName(_ code: String, in language: String) -> String {
         if language.hasPrefix("en") { return (spoken + subtitles).first { $0.id == code }?.name ?? sourceName(code) }

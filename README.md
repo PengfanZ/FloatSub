@@ -34,7 +34,7 @@ FloatSub needs about 3 GB of disk space for its models and several GB of memory 
 <img src="docs/media/menu.webp" width="300" align="right" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
 
 1. Click the captions bubble in the menu bar. FloatSub has no Dock icon.
-2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read.
+2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read. Subtitles start in your Mac's language.
 3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
 4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
 5. Wait for the first setup. FloatSub downloads its models and prepares them for your Mac, which can take over 10 minutes on an M1 Pro.

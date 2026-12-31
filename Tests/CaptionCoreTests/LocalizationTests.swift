@@ -50,6 +50,14 @@ struct LocalizationTests {
         #expect(CaptionLanguage.displayName("zh-Hans", in: "en") == "Simplified Chinese (简体中文)")
     }
 
+    @Test(arguments: [
+        (["en-US", "zh-Hans-US"], "en"), (["en-GB"], "en"), (["zh-Hans-CN"], "zh-Hans"), (["zh-Hant-TW", "en"], "zh-Hant"),
+        (["zh-HK"], "zh-Hant"), (["ja-JP"], "ja"), (["pt-BR"], "pt"), (["fr-CA", "en-CA"], "fr"), (["ko-KR"], "ko"),
+        (["sv-SE", "de-DE"], "de"), (["sv-SE"], "en"), ([], "en")
+    ]) func subtitlesStartInTheMacsLanguage(preferences: [String], expected: String) {
+        #expect(CaptionLanguage.firstSubtitles(for: preferences) == expected)
+    }
+
     /// The translation model works from English names, whatever language the app is in.
     @Test func promptsKeepEnglishNames() {
         var dialogue = Dialogue()
