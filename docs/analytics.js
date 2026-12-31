@@ -22,7 +22,7 @@
  *   or content data is collected.
  */
 
-const GA4_MEASUREMENT_ID = '';  // Set your G-XXXXXXXXXX here
+const GA4_MEASUREMENT_ID = 'G-V8V8121V1X';  // FloatSub website stream
 
 const CONSENT_KEY = 'floatsub_analytics_consent';
 
