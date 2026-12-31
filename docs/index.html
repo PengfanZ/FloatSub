@@ -3,9 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FloatSub &mdash; Floating Multilingual Subtitles for macOS</title>
-  <meta name="description" content="A macOS menu bar app for floating multilingual subtitles from system audio. Recognition and translation run locally on Apple Silicon. No API key or cloud service needed.">
+  <title>FloatSub: Live Translated Subtitles for Any Video on Mac</title>
+  <meta name="description" content="Free, open source Mac app that shows live translated subtitles over YouTube and other videos. 20 spoken languages. Runs on your Mac with no API key.">
+  <link rel="canonical" href="https://pengfanz.github.io/FloatSub/">
+  <link rel="alternate" hreflang="en" href="https://pengfanz.github.io/FloatSub/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://pengfanz.github.io/FloatSub/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://pengfanz.github.io/FloatSub/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FloatSub">
+  <meta property="og:title" content="Live translated subtitles for any video on your Mac">
+  <meta property="og:description" content="Free, open source Mac app that shows live translated subtitles over YouTube and other videos. 20 spoken languages. Runs on your Mac with no API key.">
+  <meta property="og:url" content="https://pengfanz.github.io/FloatSub/">
+  <meta property="og:image" content="https://pengfanz.github.io/FloatSub/media/preview-en.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="FloatSub showing live English subtitles over a video with Japanese speech">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "FloatSub",
+  "description": "Free, open source Mac app that shows live translated subtitles over YouTube and other videos. 20 spoken languages. Runs on your Mac with no API key.",
+  "url": "https://pengfanz.github.io/FloatSub/",
+  "inLanguage": "en",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "macOS 14 or later",
+  "softwareVersion": "0.1",
+  "downloadUrl": "https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip",
+  "license": "https://github.com/PengfanZ/FloatSub/blob/main/LICENSE",
+  "image": "https://pengfanz.github.io/FloatSub/media/preview-en.jpg",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "sameAs": "https://github.com/PengfanZ/FloatSub"
+}
+  </script>
 </head>
 <body>
 
@@ -13,132 +53,119 @@
 
 <header>
   <div class="wrap">
-    <h1><span class="icon" aria-hidden="true">CC</span> FloatSub</h1>
-    <p class="tagline">Floating multilingual subtitles from system audio, running entirely on your Mac.</p>
-    <nav class="top-links" aria-label="Quick links">
-      <a href="https://github.com/PengfanZ/FloatSub" data-track="github-repo">Source on GitHub</a>
-      <a href="#setup" data-track="nav-setup">Build &amp; Setup</a>
-      <a href="#features" data-track="nav-features">Features</a>
-      <a href="#privacy" data-track="nav-privacy">Privacy</a>
-    </nav>
+    <p class="brand"><img src="favicon.svg" width="32" height="32" alt=""> FloatSub <a class="lang-link" href="zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></p>
+    <h1>Live translated subtitles for any video on your Mac</h1>
+    <p class="tagline">FloatSub listens to your Mac’s sound and shows a translation in a floating box over your video. It is free, open source and runs on your Mac.</p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip" data-track="hero-download">Download for Mac</a>
+      <a class="button" href="https://github.com/PengfanZ/FloatSub" data-track="github-repo">View on GitHub</a>
+    </p>
+    <p class="note">Apple silicon, macOS 14 or later. About 3 GB of models download on first use.</p>
   </div>
 </header>
 
 <main id="main">
-  <!-- Hero demo -->
   <div class="wrap">
-    <div class="demo" role="img" aria-label="Simulated video player with floating bilingual subtitles overlaid at the bottom">
-      <div class="player-placeholder">
-        <span class="play-icon" aria-hidden="true">&#9654;</span>
-        Video playing in the background
-      </div>
-      <div class="float-caption" aria-hidden="true">
-        <div class="line-a">
-          <div class="original">&#26126;&#26085;&#12399;&#26481;&#20140;&#12395;&#34892;&#12365;&#12414;&#12377;&#12290;</div>
-          <div class="translated">I'm going to Tokyo tomorrow.</div>
-        </div>
-        <div class="line-b">
-          <div class="original">&#20170;&#26085;&#12399;&#12356;&#12356;&#22825;&#27671;&#12391;&#12377;&#12397;&#12290;</div>
-          <div class="translated">The weather is nice today.</div>
-        </div>
-      </div>
-    </div>
+    <figure class="demo">
+      <video id="demo" autoplay muted loop playsinline width="1280" height="720" poster="media/poster-en.webp" aria-label="FloatSub showing live English subtitles over a video with Japanese speech">
+        <source src="media/demo-en.mp4" type="video/mp4">
+      </video>
+      <figcaption>Real FloatSub subtitles at real speed on an M1 Pro. The speech is a computer voice and the video is a drawing.</figcaption>
+      <button class="demo-toggle" id="demo-toggle" data-pause="Pause demo" data-play="Play demo">Pause demo</button>
+    </figure>
+    <script>
+      const demo = document.getElementById('demo');
+      const toggle = document.getElementById('demo-toggle');
+      const label = () => { toggle.textContent = demo.paused ? toggle.dataset.play : toggle.dataset.pause; };
+      demo.addEventListener('play', label);
+      demo.addEventListener('pause', label);
+      toggle.addEventListener('click', () => demo.paused ? demo.play() : demo.pause());
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        demo.autoplay = false;
+        demo.pause();
+        label();
+      }
+    </script>
   </div>
 
-  <!-- Features -->
   <section id="features">
     <div class="wrap">
       <h2>Features</h2>
       <div class="features">
         <div class="card">
-          <h3>On-device processing</h3>
-          <p>Speech recognition (WhisperKit) and translation (Qwen3 via llama.cpp) run locally on Apple Silicon with Core ML and Metal. No API key, cloud service, microphone or Python needed.</p>
+          <h3>Works over your player</h3>
+          <p>Captions float above YouTube, a video file or a call. Clicks pass through to the app below.</p>
         </div>
         <div class="card">
-          <h3>Multilingual auto-detection</h3>
-          <p>Auto-detect mode identifies the spoken language for each phrase. Choose a fixed language when short lines, music or accents need a hint. Choose from 20 spoken languages and 21 subtitle options.</p>
+          <h3>Shows words while people speak</h3>
+          <p>The original words appear first, then the translation fills in below them. The previous line stays visible.</p>
         </div>
         <div class="card">
-          <h3>Original + translated captions</h3>
-          <p>Show both the original transcript and the translation in a floating, click-through overlay. Or select Original to transcribe without translation. Hide the original line if you prefer.</p>
+          <h3>20 spoken languages</h3>
+          <p>Pick a language or let FloatSub detect it, then choose from 21 subtitle languages.</p>
         </div>
         <div class="card">
-          <h3>Menu bar &amp; floating panel</h3>
-          <p>Lives in the macOS menu bar with no Dock icon. Position the transparent overlay over any video player. Captions pass clicks through to the app below.</p>
+          <h3>Private by design</h3>
+          <p>Speech recognition and translation run on your Mac. FloatSub does not save audio or transcripts.</p>
         </div>
         <div class="card">
           <h3>Offline after setup</h3>
-          <p>First run downloads models from Hugging Face and compiles them for Core ML. After that, disconnect Wi-Fi and captions keep working. Models stay in Application Support.</p>
+          <p>You need the internet only for the first model download. After that, captions work without Wi-Fi.</p>
         </div>
         <div class="card">
-          <h3>Open source &amp; free</h3>
-          <p>MIT-licensed Swift project. Build from source with a single command. No installer, no account, no subscription.</p>
+          <h3>Free and open source</h3>
+          <p>MIT licensed. No account, API key, subscription or extra audio driver.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Languages -->
   <section id="languages">
     <div class="wrap">
-      <h2>Supported Languages</h2>
-      <p style="color:var(--muted);font-size:.93rem;margin-bottom:.6rem">All pairs share the same local models. Accuracy varies by language and recording.</p>
+      <h2>Supported languages</h2>
+      <p class="intro">Accuracy varies by language and recording.</p>
       <div class="lang-list">
-        <span>Japanese</span><span>English</span><span>Chinese (Simplified)</span><span>Chinese (Traditional)</span>
-        <span>Korean</span><span>Cantonese</span><span>Spanish</span><span>French</span>
-        <span>German</span><span>Italian</span><span>Portuguese</span><span>Russian</span>
-        <span>Arabic</span><span>Hindi</span><span>Indonesian</span><span>Vietnamese</span>
-        <span>Thai</span><span>Dutch</span><span>Polish</span><span>Turkish</span><span>Ukrainian</span>
+        <span>Japanese</span><span>English</span><span>Chinese (Simplified)</span><span>Chinese (Traditional)</span><span>Korean</span><span>Cantonese</span><span>Spanish</span><span>French</span><span>German</span><span>Italian</span><span>Portuguese</span><span>Russian</span><span>Arabic</span><span>Hindi</span><span>Indonesian</span><span>Vietnamese</span><span>Thai</span><span>Dutch</span><span>Polish</span><span>Turkish</span><span>Ukrainian</span>
       </div>
     </div>
   </section>
 
-  <!-- Setup -->
   <section id="setup">
     <div class="wrap setup">
-      <h2>Build &amp; Setup</h2>
-      <p style="color:var(--muted);font-size:.93rem;margin-bottom:.8rem">Requires macOS 14+, Apple Silicon, and Xcode 16+ (or Command Line Tools with Swift 6).</p>
+      <h2>Install and start</h2>
+      <div class="setup-grid">
+        <ol>
+          <li><a href="https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip" data-track="setup-download">Download FloatSub.zip</a>, open it and move FloatSub to Applications.</li>
+          <li>Open FloatSub. macOS will say it cannot verify the app, because FloatSub is not notarized by Apple. Close the message, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. <a href="https://support.apple.com/guide/mac-help/mh40616/mac">Apple explains this step</a>.</li>
+          <li>Click the captions bubble in the menu bar. Choose the <strong>Audio</strong> language spoken in the video and the <strong>Subtitles</strong> language you want to read.</li>
+          <li>Click <strong>Preview and position</strong> and drag the sample over your player, then click <strong>Finish positioning</strong>.</li>
+          <li>Click <strong>Start captions</strong> and allow access when macOS asks. The first setup downloads the models and can take over 10 minutes on an M1 Pro.</li>
+        </ol>
+        <img src="media/menu.webp" width="720" height="947" loading="lazy" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
+      </div>
+      <p class="intro">Prefer to build it yourself? You need Swift 6 from Xcode 16 or newer.</p>
       <pre><code>git clone https://github.com/PengfanZ/FloatSub.git
 cd FloatSub
 bash build.command
 open dist/FloatSub.app</code></pre>
-      <ol>
-        <li>The first build fetches Swift packages and a pinned llama.cpp framework. The script verifies the checksum, compiles a release build and signs it locally.</li>
-        <li><strong>Launch and configure.</strong> Click the captions bubble in the menu bar. Choose <strong>Audio</strong> language and <strong>Subtitles</strong> language independently. Default is Japanese to Simplified Chinese.</li>
-        <li><strong>Position the overlay.</strong> Click <em>Preview and position</em>, drag the sample over your player, then <em>Finish positioning</em>. Adjust text size and background opacity.</li>
-        <li><strong>Start captions</strong> while online for the first time. Allow capture when macOS prompts. Reserve several GB for the initial model download and Core ML compilation (can take 10+ minutes on M1 Pro).</li>
-        <li><strong>Offline use.</strong> After setup, quit and relaunch with Wi-Fi off to verify offline operation. Models and tokenizer stay in <code>~/Library/Application Support/FloatSub</code>.</li>
-      </ol>
     </div>
   </section>
 
-  <!-- Privacy -->
-  <section id="privacy">
+  <section id="questions">
     <div class="wrap">
-      <h2>Privacy &amp; Limitations</h2>
-      <div class="privacy-note">
-        <p><strong>Local processing only.</strong> FloatSub uses ScreenCaptureKit to capture the system audio mix. It subscribes to audio buffers only and does not save recordings or transcript files. All recognition and translation run on-device.</p>
-        <p style="margin-top:.6rem"><strong>Be mindful of system audio.</strong> ScreenCaptureKit captures all system audio, including other apps and calls. Start captions only when you intend to caption that audio.</p>
-        <p style="margin-top:.6rem"><strong>Known limits.</strong> The app waits for a short pause or four seconds of speech before translating. It may skip lines on a busy Mac. Background music can trigger incorrect captions. DRM, exclusive full screen and some Spaces may prevent capture or display.</p>
+      <h2>Common questions</h2>
+      <div class="questions">
+        <h3>Does FloatSub work with YouTube?</h3>
+        <p>Yes. It listens to your Mac’s sound, so it does not need a browser extension or existing captions. Play the video in a normal window.</p>
+        <h3>Does my audio leave my Mac?</h3>
+        <p>No. Recognition and translation run on your Mac. FloatSub connects to the internet only to download its models from Hugging Face.</p>
+        <h3>How fast are the subtitles?</h3>
+        <p>In test clips on an M1 Pro, the first words appeared about 2 to 3 seconds after someone started speaking.</p>
+        <h3>How accurate is it?</h3>
+        <p>It depends on the language and recording. While someone is still speaking, the translation is a draft and can be wrong, even opposite in meaning. The finished line replaces it. Music and noise can also cause wrong captions.</p>
+        <h3>What does not work?</h3>
+        <p>Protected (DRM) video, exclusive full screen and some Spaces may block the audio or the captions. A busy Mac may skip lines. FloatSub hears every app, including calls, so start it only when you want captions.</p>
       </div>
-    </div>
-  </section>
-
-  <!-- Development -->
-  <section id="development">
-    <div class="wrap">
-      <h2>Development</h2>
-      <p style="color:var(--muted);font-size:.93rem">
-        Run <code>bash build.command</code> before <code>bash test.command</code> on macOS to fetch the framework.
-        Linux runs only the portable CaptionCore tests with <code>swift test</code>.
-        See the <a href="https://github.com/PengfanZ/FloatSub" data-track="dev-readme">README</a> for local checks, language codes and diagnostics.
-      </p>
-      <p style="color:var(--muted);font-size:.93rem;margin-top:.5rem">
-        Built with
-        <a href="https://github.com/argmaxinc/WhisperKit">WhisperKit</a> (Core ML Whisper Large v3 Turbo) and
-        <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (Qwen3 4B Q4_K_M, Metal).
-        The project <a href="https://github.com/PengfanZ/FloatSub/blob/main/LICENSE">MIT license</a> covers FloatSub source. Dependencies and model weights retain their respective licenses.
-      </p>
     </div>
   </section>
 </main>
@@ -147,6 +174,8 @@ open dist/FloatSub.app</code></pre>
   <div class="wrap">
     <p>
       <a href="https://github.com/PengfanZ/FloatSub" data-track="footer-github">GitHub</a>
+      &middot;
+      <a href="https://github.com/PengfanZ/FloatSub/blob/main/DEVELOPMENT.md" data-track="dev-readme">Developer guide</a>
       &middot;
       <a href="https://github.com/PengfanZ/FloatSub/blob/main/LICENSE">MIT License</a>
       <span id="analytics-controls" hidden>&middot; <a href="#" id="withdraw-consent">Manage analytics</a></span>

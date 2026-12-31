@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FloatSub：Mac 实时翻译字幕，支持 YouTube 等视频</title>
+  <meta name="description" content="免费开源的 Mac 实时字幕翻译 App，在 YouTube 等视频上方显示悬浮双语字幕。支持日语、英语、韩语等 20 种语音语言，在本机运行，无需 API 密钥。">
+  <link rel="canonical" href="https://pengfanz.github.io/FloatSub/zh/">
+  <link rel="alternate" hreflang="en" href="https://pengfanz.github.io/FloatSub/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://pengfanz.github.io/FloatSub/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://pengfanz.github.io/FloatSub/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FloatSub">
+  <meta property="og:title" content="给 Mac 上的视频加上实时翻译字幕">
+  <meta property="og:description" content="免费开源的 Mac 实时字幕翻译 App，在 YouTube 等视频上方显示悬浮双语字幕。支持日语、英语、韩语等 20 种语音语言，在本机运行，无需 API 密钥。">
+  <meta property="og:url" content="https://pengfanz.github.io/FloatSub/zh/">
+  <meta property="og:image" content="https://pengfanz.github.io/FloatSub/media/preview-zh.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="FloatSub 为日语视频显示实时中文字幕">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../style.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "FloatSub",
+  "description": "免费开源的 Mac 实时字幕翻译 App，在 YouTube 等视频上方显示悬浮双语字幕。支持日语、英语、韩语等 20 种语音语言，在本机运行，无需 API 密钥。",
+  "url": "https://pengfanz.github.io/FloatSub/zh/",
+  "inLanguage": "zh-Hans",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "macOS 14 or later",
+  "softwareVersion": "0.1",
+  "downloadUrl": "https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip",
+  "license": "https://github.com/PengfanZ/FloatSub/blob/main/LICENSE",
+  "image": "https://pengfanz.github.io/FloatSub/media/preview-zh.jpg",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "sameAs": "https://github.com/PengfanZ/FloatSub"
+}
+  </script>
+</head>
+<body>
+
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header>
+  <div class="wrap">
+    <p class="brand"><img src="../favicon.svg" width="32" height="32" alt=""> FloatSub <a class="lang-link" href="../" hreflang="en" lang="en">English</a></p>
+    <h1>给 Mac 上的视频加上实时翻译字幕</h1>
+    <p class="tagline">FloatSub 会听取 Mac 正在播放的声音，把译文显示在视频上方的悬浮字幕框里。免费开源，在你的 Mac 上运行。</p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip" data-track="hero-download">下载 Mac 版</a>
+      <a class="button" href="https://github.com/PengfanZ/FloatSub" data-track="github-repo">在 GitHub 上查看</a>
+    </p>
+    <p class="note">需要 Apple 芯片和 macOS 14 或更高版本。首次使用时会下载约 3 GB 的模型。</p>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <figure class="demo">
+      <video id="demo" autoplay muted loop playsinline width="1280" height="720" poster="../media/poster-zh.webp" aria-label="FloatSub 为日语视频显示实时中文字幕">
+        <source src="../media/demo-zh.mp4" type="video/mp4">
+      </video>
+      <figcaption>这是 FloatSub 在 M1 Pro 上的真实字幕，未加速。语音为电脑合成，视频画面为插画。</figcaption>
+      <button class="demo-toggle" id="demo-toggle" data-pause="暂停演示" data-play="播放演示">暂停演示</button>
+    </figure>
+    <script>
+      const demo = document.getElementById('demo');
+      const toggle = document.getElementById('demo-toggle');
+      const label = () => { toggle.textContent = demo.paused ? toggle.dataset.play : toggle.dataset.pause; };
+      demo.addEventListener('play', label);
+      demo.addEventListener('pause', label);
+      toggle.addEventListener('click', () => demo.paused ? demo.play() : demo.pause());
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        demo.autoplay = false;
+        demo.pause();
+        label();
+      }
+    </script>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>功能</h2>
+      <div class="features">
+        <div class="card">
+          <h3>悬浮在播放器上方</h3>
+          <p>可用于 YouTube、本地视频或通话。鼠标点击会穿过字幕，不影响操作。</p>
+        </div>
+        <div class="card">
+          <h3>边说边显示</h3>
+          <p>先显示原文，译文随后在下方逐步出现，上一句会继续保留。</p>
+        </div>
+        <div class="card">
+          <h3>支持 20 种语音语言</h3>
+          <p>可以手动选择，也可以自动检测，字幕有 21 种语言可选。</p>
+        </div>
+        <div class="card">
+          <h3>保护隐私</h3>
+          <p>语音识别和翻译都在本机运行，不保存录音或字幕文本。</p>
+        </div>
+        <div class="card">
+          <h3>设置完成后可离线使用</h3>
+          <p>只有首次下载模型时需要联网，之后断开 Wi-Fi 也能使用。</p>
+        </div>
+        <div class="card">
+          <h3>免费开源</h3>
+          <p>采用 MIT 许可证。无需账号、API 密钥、订阅或虚拟声卡。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="languages">
+    <div class="wrap">
+      <h2>支持的语言</h2>
+      <p class="intro">准确度因语言和录音而异。</p>
+      <div class="lang-list">
+        <span>日语</span><span>英语</span><span>简体中文</span><span>繁体中文</span><span>韩语</span><span>粤语</span><span>西班牙语</span><span>法语</span><span>德语</span><span>意大利语</span><span>葡萄牙语</span><span>俄语</span><span>阿拉伯语</span><span>印地语</span><span>印尼语</span><span>越南语</span><span>泰语</span><span>荷兰语</span><span>波兰语</span><span>土耳其语</span><span>乌克兰语</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="wrap setup">
+      <h2>安装和使用</h2>
+      <div class="setup-grid">
+        <ol>
+          <li><a href="https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip" data-track="setup-download">下载 FloatSub.zip</a>，解压后把 FloatSub 移到“应用程序”文件夹。</li>
+          <li>打开 FloatSub。由于它没有经过 Apple 公证，macOS 会提示无法验证。关闭提示后，打开<strong>系统设置 → 隐私与安全</strong>，向下滚动并点按<strong>仍要打开</strong>。<a href="https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac">查看 Apple 的说明</a>。</li>
+          <li>点按菜单栏里的字幕气泡图标。App 界面目前是英文：在 <strong>Audio</strong> 中选择视频里说的语言，在 <strong>Subtitles</strong> 中选择想看的字幕语言。</li>
+          <li>点按 <strong>Preview and position</strong>，把示例字幕拖到播放器上，然后点按 <strong>Finish positioning</strong>。</li>
+          <li>点按 <strong>Start captions</strong>，并在 macOS 询问时允许访问。首次设置会下载模型，在 M1 Pro 上可能需要 10 分钟以上。</li>
+        </ol>
+        <img src="../media/menu.webp" width="720" height="947" loading="lazy" alt="FloatSub 菜单，可设置语音语言、字幕语言、文字大小和背景">
+      </div>
+      <p class="intro">想自己构建？需要 Xcode 16 或更高版本自带的 Swift 6。</p>
+      <pre><code>git clone https://github.com/PengfanZ/FloatSub.git
+cd FloatSub
+bash build.command
+open dist/FloatSub.app</code></pre>
+    </div>
+  </section>
+
+  <section id="questions">
+    <div class="wrap">
+      <h2>常见问题</h2>
+      <div class="questions">
+        <h3>FloatSub 能用于 YouTube 吗？</h3>
+        <p>可以。它听取的是 Mac 的声音，不需要浏览器扩展，视频也不必自带字幕。请在普通窗口中播放。</p>
+        <h3>我的音频会离开 Mac 吗？</h3>
+        <p>不会。识别和翻译都在本机运行。FloatSub 只有在从 Hugging Face 下载模型时才会联网。</p>
+        <h3>字幕有多快？</h3>
+        <p>在 M1 Pro 上的测试片段中，开始说话后约 2 到 3 秒出现第一批文字。</p>
+        <h3>准确度如何？</h3>
+        <p>取决于语言和录音。说话过程中的译文只是草稿，可能有误，甚至意思相反，之后会被完整的译文替换。音乐和噪音也可能导致错误字幕。</p>
+        <h3>哪些情况不能用？</h3>
+        <p>受版权保护（DRM）的视频、独占全屏和某些桌面空间可能会阻止音频捕获或字幕显示。Mac 繁忙时可能会漏掉几句。FloatSub 会听取所有 App 的声音，包括通话，请只在需要字幕时启动。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <a href="https://github.com/PengfanZ/FloatSub" data-track="footer-github">GitHub</a>
+      &middot;
+      <a href="https://github.com/PengfanZ/FloatSub/blob/main/DEVELOPMENT.md" data-track="dev-readme">开发者指南（英文）</a>
+      &middot;
+      <a href="https://github.com/PengfanZ/FloatSub/blob/main/LICENSE">MIT 许可证</a>
+      <span id="analytics-controls" hidden>&middot; <a href="#" id="withdraw-consent">管理统计设置</a></span>
+    </p>
+  </div>
+</footer>
+
+<!-- Consent banner -->
+<div class="consent-banner" id="consent-banner" role="dialog" aria-label="统计许可">
+  <span>是否允许 Google Analytics 统计网站访问和链接点击？FloatSub 的音频和字幕始终留在你的 Mac 上。</span>
+  <button class="accept" id="consent-accept">允许</button>
+  <button class="decline" id="consent-decline">拒绝</button>
+</div>
+
+<script src="../analytics.js"></script>
+</body>
+</html>

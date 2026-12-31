@@ -14,38 +14,25 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 
 /* Layout */
 .wrap{max-width:var(--max-w);margin:0 auto;padding:0 1.25rem}
-header{padding:2.5rem 0 1rem;text-align:center}
-header h1{font-size:2.4rem;font-weight:700;letter-spacing:-.02em}
-header h1 .icon{font-size:1.8rem;vertical-align:middle;margin-right:.3rem}
-header p.tagline{color:var(--muted);font-size:1.15rem;margin-top:.5rem;max-width:36rem;margin-left:auto;margin-right:auto}
-nav.top-links{margin-top:1rem;display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
-nav.top-links a{font-size:.95rem;padding:.35rem .8rem;border:1px solid var(--border);border-radius:6px;transition:border-color .15s}
-nav.top-links a:hover{border-color:var(--accent);text-decoration:none}
+header{padding:2rem 0 1rem;text-align:center}
+header .brand{display:flex;gap:.6rem;align-items:center;justify-content:center;font-size:1.15rem;font-weight:600}
+header .brand .lang-link{font-size:.85rem;font-weight:400;margin-left:.6rem}
+header h1{font-size:2.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;max-width:44rem;margin:1.2rem auto 0;text-wrap:balance}
+header p.tagline{color:var(--muted);font-size:1.15rem;margin:.9rem auto 0;max-width:40rem;text-wrap:pretty}
+.actions{margin-top:1.4rem;display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}
+.button{font-weight:600;padding:.65rem 1.3rem;border:1px solid var(--border);border-radius:8px;color:var(--text)}
+.button:hover,.button:focus-visible{border-color:var(--accent);color:var(--text);text-decoration:none}
+.button.primary{background:var(--accent);border-color:var(--accent);color:#000}
+.button.primary:hover,.button.primary:focus-visible{background:var(--accent-hover);color:#000}
+.note{color:var(--muted);font-size:.85rem;margin-top:.8rem}
 
-/* Hero demo */
-.demo{margin:2.5rem auto 0;max-width:640px;position:relative;border-radius:var(--radius);overflow:hidden;
-  background:#000;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
-.demo .player-placeholder{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem;user-select:none}
-.demo .player-placeholder .play-icon{font-size:2.5rem;display:block;margin-bottom:.5rem;opacity:.4}
-.demo .float-caption{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
-  background:rgba(0,0,0,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  border-radius:8px;padding:.6rem 1.2rem;text-align:center;pointer-events:none;
-  max-width:92%;animation:caption-cycle 8s ease-in-out infinite}
-.demo .float-caption .original{font-size:.8rem;color:var(--muted);margin-bottom:.2rem}
-.demo .float-caption .translated{font-size:1.05rem;color:#fff;font-weight:500}
-@keyframes caption-cycle{
-  0%,100%{opacity:0;transform:translateX(-50%) translateY(4px)}
-  8%,42%{opacity:1;transform:translateX(-50%) translateY(0)}
-  48%,52%{opacity:0;transform:translateX(-50%) translateY(4px)}
-  58%,92%{opacity:1;transform:translateX(-50%) translateY(0)}
-}
-.demo .float-caption .line-b{display:none}
-.demo .float-caption .line-a{display:block}
-@keyframes swap-lines{0%,48%{opacity:1}49%,99%{opacity:0}100%{opacity:1}}
-@keyframes swap-lines-b{0%,48%{opacity:0}49%,99%{opacity:1}100%{opacity:0}}
-.demo .float-caption .line-a{animation:swap-lines 8s ease-in-out infinite}
-.demo .float-caption .line-b{display:block;position:absolute;left:0;right:0;top:0;padding:.6rem 1.2rem;
-  animation:swap-lines-b 8s ease-in-out infinite}
+/* Demo */
+.demo{margin:1.8rem auto 0;max-width:860px}
+.demo video{display:block;width:100%;height:auto;border-radius:var(--radius)}
+.demo figcaption{color:var(--muted);font-size:.85rem;text-align:center;margin-top:.6rem}
+.demo-toggle{display:block;margin:.6rem auto 0;padding:.3rem .8rem;font:inherit;font-size:.82rem;color:var(--text);
+  background:transparent;border:1px solid var(--border);border-radius:6px;cursor:pointer}
+.demo-toggle:hover{border-color:var(--accent)}
 
 /* Sections */
 section{padding:2.5rem 0}
@@ -55,6 +42,8 @@ section h2{font-size:1.5rem;font-weight:600;margin-bottom:1rem;letter-spacing:-.
 .card h3{font-size:1rem;font-weight:600;margin-bottom:.4rem}
 .card p{color:var(--muted);font-size:.9rem}
 
+.intro{color:var(--muted);font-size:.93rem;margin-bottom:.8rem}
+
 /* Languages */
 .lang-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .lang-list span{font-size:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:.15rem .5rem}
@@ -62,13 +51,15 @@ section h2{font-size:1.5rem;font-weight:600;margin-bottom:1rem;letter-spacing:-.
 /* Setup */
 .setup pre{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem;
   overflow-x:auto;font-size:.88rem;line-height:1.5;color:var(--green);font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
-.setup ol{margin-top:1rem;padding-left:1.25rem;color:var(--muted);font-size:.93rem}
+.setup-grid{display:grid;grid-template-columns:1fr 260px;gap:2rem;align-items:start;margin-bottom:1.5rem}
+.setup-grid img{width:100%;height:auto;border-radius:var(--radius);border:1px solid var(--border)}
+.setup ol{padding-left:1.25rem;color:var(--muted);font-size:.95rem}
 .setup ol li{margin-bottom:.6rem}
 .setup ol li strong{color:var(--text)}
 
-/* Privacy */
-.privacy-note{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;font-size:.9rem;color:var(--muted)}
-.privacy-note strong{color:var(--text)}
+/* Questions */
+.questions h3{font-size:1rem;font-weight:600;margin-top:1.1rem}
+.questions p{color:var(--muted);font-size:.93rem;max-width:46rem}
 
 /* Footer */
 footer{border-top:1px solid var(--border);padding:1.5rem 0;text-align:center;font-size:.82rem;color:var(--muted)}
@@ -87,17 +78,16 @@ footer a{color:var(--muted)}footer a:hover{color:var(--accent)}
 
 /* Responsive */
 @media(max-width:600px){
-  header h1{font-size:1.7rem}
+  header h1{font-size:1.8rem}
   header p.tagline{font-size:1rem}
-  .demo{aspect-ratio:4/3}
+  .setup-grid{grid-template-columns:1fr}
+  .setup-grid img{max-width:260px;margin:0 auto}
   .features{grid-template-columns:1fr}
   section{padding:1.8rem 0}
 }
 
 /* Reduced motion */
 @media(prefers-reduced-motion:reduce){
-  .demo .float-caption,.demo .float-caption .line-a,.demo .float-caption .line-b{animation:none;opacity:1}
-  .demo .float-caption .line-b{display:none}
   html{scroll-behavior:auto}
 }
 
