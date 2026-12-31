@@ -6,9 +6,11 @@ public enum CaptionAction: Equatable, Sendable {
 }
 
 extension Dialogue {
+    public static let defaultTranslateDrafts = true
+
     /// Only a finished utterance belongs in the next line's context.
     public mutating func action(for text: String, source: String, target: CaptionLanguage?,
-                                finished: Bool, translateDrafts: Bool) -> CaptionAction {
+                                finished: Bool, translateDrafts: Bool = Dialogue.defaultTranslateDrafts) -> CaptionAction {
         if finished {
             return prompt(for: text, source: source, target: target).map(CaptionAction.translate) ?? .original
         }

@@ -236,7 +236,7 @@ struct Controls: View {
     @ObservedObject var session: Session
     @AppStorage("preloadModels") var preloadModels = false
     @AppStorage("spokenLanguage") var spokenCode = "ja"
-    @AppStorage("translateDrafts") var translateDrafts = false
+    @AppStorage("translateDrafts") var translateDrafts = Dialogue.defaultTranslateDrafts
     @AppStorage("subtitleLanguage") var subtitleCode = CaptionLanguage.firstSubtitles(for: Locale.preferredLanguages)
     private var spoken: CaptionLanguage? { CaptionLanguage.spoken.first { $0.id == spokenCode } }
     private var target: CaptionLanguage? { CaptionLanguage.subtitles.first { $0.id == subtitleCode } }

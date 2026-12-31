@@ -15,10 +15,10 @@ struct TranslationPolicyTests {
         #expect(next?.contains("行きません") == true)
     }
 
-    @Test func draftsAreOptionalAndIsolated() {
+    @Test func draftsTranslateByDefaultAndStayOutOfHistory() {
         var d = Dialogue()
         _ = d.prompt(for: "京都", source: "ja", target: .english)
-        let draft = d.action(for: "大阪", source: "ja", target: .english, finished: false, translateDrafts: true)
+        let draft = d.action(for: "大阪", source: "ja", target: .english, finished: false)
         guard case let .translate(prompt) = draft else { Issue.record("Missing draft"); return }
         #expect(!prompt.contains("京都"))
         let next = d.prompt(for: "東京", source: "ja", target: .english)
