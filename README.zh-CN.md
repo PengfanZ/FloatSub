@@ -1,6 +1,6 @@
 # FloatSub
 
-**给 Mac 上的视频加上实时翻译字幕。** FloatSub 会听取 Mac 正在播放的声音，识别其中的语音，并把译文显示在视频上方的悬浮字幕框里。所有处理都在你的 Mac 上完成，不需要账号、API 密钥或订阅。
+**给 Mac 上的视频加上实时翻译字幕。** 没有字幕的外语视频，也能看懂。FloatSub 会听取 Mac 正在播放的声音，识别其中的语音，并把译文显示在视频上方的悬浮字幕框里。FloatSub 完全免费，所有处理都在你的 Mac 上完成，不需要账号、API 密钥或订阅。
 
 [English](README.md) | **简体中文** | [网站](https://pengfanz.github.io/FloatSub/zh/)
 

@@ -1,6 +1,6 @@
 # FloatSub
 
-**Live translated subtitles for any video on your Mac.** FloatSub listens to your Mac's sound, writes down what people say and shows a translation in a floating box over your video. Everything runs on your Mac, so there is no account, API key or subscription.
+**Live translated subtitles for any video on your Mac.** Understand foreign videos that have no subtitles. FloatSub listens to your Mac's sound, writes down what people say and shows a translation in a floating box over your video. It is free and everything runs on your Mac, so there is no account, API key or subscription.
 
 **English** | [简体中文](README.zh-CN.md) | [Website](https://pengfanz.github.io/FloatSub/)
 
