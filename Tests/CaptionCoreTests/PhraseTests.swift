@@ -45,6 +45,64 @@ struct PhraseTests {
         }
     }
 
+    @Test func testDraftsEverySecondWhileSomeoneIsTalking() {
+        var p = Phrases()
+        let block = [Float](repeating: 0.1, count: 1600)
+        var drafts = [Int]()
+        for _ in 0..<39 {
+            #expect(p.append(block) == nil)
+            if let draft = p.draft() { drafts.append(draft.count) }
+        }
+        // None in the last stretch before the four-second limit: the finished line is about to replace it.
+        #expect(drafts == [16000, 32000])
+    }
+
+    @Test func testNoDraftsInSilenceOrDuringAPause() {
+        var p = Phrases()
+        let quiet = [Float](repeating: 0, count: 1600)
+        for _ in 0..<30 {
+            _ = p.append(quiet)
+            #expect(p.draft() == nil)
+        }
+        for _ in 0..<13 { _ = p.append([Float](repeating: 0.1, count: 1600)) }
+        _ = p.append(quiet)
+        #expect(p.draft() == nil)
+    }
+
+    @Test func testFinishedLinesComeBeforeDrafts() {
+        var queue = ClipQueue()
+        #expect(queue.next() == nil)
+        queue.update([1])
+        queue.update([1, 2])
+        #expect(queue.next() == Clip(samples: [1, 2], finished: false))
+        #expect(queue.next() == nil)
+        queue.update([1, 2, 3])
+        queue.finish([1, 2, 3, 4])
+        #expect(queue.hasFinished)
+        queue.update([9])
+        #expect(queue.next() == Clip(samples: [1, 2, 3, 4], finished: true))
+        #expect(!queue.hasFinished)
+        #expect(queue.next() == Clip(samples: [9], finished: false))
+        #expect(queue.next() == nil)
+    }
+
+    @Test func testBusyMacKeepsTheNewestTwoFinishedLines() {
+        var queue = ClipQueue()
+        for n in 1...3 { queue.finish([Float(n)]) }
+        #expect(queue.next()?.samples == [2])
+        #expect(queue.next()?.samples == [3])
+        #expect(queue.next() == nil)
+    }
+
+    @Test func testOneLetterDraftsAreIgnored() {
+        let clip = [Float](repeating: 0.2, count: 16000)
+        #expect(!Clip(samples: clip, finished: false).accepts("ん"))
+        #expect(!Clip(samples: clip, finished: false).accepts("ん。"))
+        #expect(Clip(samples: clip, finished: false).accepts("今日は"))
+        #expect(Clip(samples: clip, finished: true).accepts("え"))
+        #expect(!Clip(samples: clip, finished: true).accepts(""))
+    }
+
     @Test func testContext() throws {
         var d = Dialogue()
         #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)

@@ -86,9 +86,10 @@ actor Models {
         return (Phrases.isPlausible(line, for: clip) ? line : "", source ?? results.first?.language ?? "und")
     }
 
-    func translate(_ prompt: String) throws -> String {
+    /// Returns nil if the translation is no longer needed.
+    func translate(_ prompt: String, unless outdated: @Sendable () -> Bool = { false }) throws -> String? {
         guard let translator else { throw Failure("Qwen unavailable.") }
-        return try translator.generate(prompt)
+        return try translator.generate(prompt, unless: outdated)
     }
 }
 
@@ -121,7 +122,7 @@ private final class Translator {
         llama_backend_free()
     }
 
-    func generate(_ prompt: String) throws -> String {
+    func generate(_ prompt: String, unless outdated: () -> Bool) throws -> String? {
         let vocab = llama_model_get_vocab(model)
         llama_memory_clear(llama_get_memory(context), true)
         var tokens = [llama_token](repeating: 0, count: 1900)
@@ -135,6 +136,7 @@ private final class Translator {
         var buffer = [CChar](repeating: 0, count: 1024)
         for _ in 0..<112 {
             try Task.checkCancellation()
+            if outdated() { return nil }
             let result = tokens.withUnsafeMutableBufferPointer {
                 llama_decode(context, llama_batch_get_one($0.baseAddress, length))
             }

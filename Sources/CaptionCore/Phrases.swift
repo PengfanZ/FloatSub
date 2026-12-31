@@ -5,6 +5,7 @@ public struct Phrases {
     private var samples = [Float]()
     private var voiced = 0
     private var quiet = 0
+    private var drafted = 0
 
     public init() {}
 
@@ -26,6 +27,14 @@ public struct Phrases {
         return voiced >= 2400 ? samples : nil
     }
 
+    /// The unfinished line, once per second of new speech. Stops at 2.5 seconds, because recognizing
+    /// a later draft would hold up the finished line.
+    public mutating func draft() -> [Float]? {
+        guard voiced >= 2400, quiet == 0, samples.count - drafted >= 16000, samples.count <= 40000 else { return nil }
+        drafted = samples.count
+        return samples
+    }
+
     /// WhisperKit skips clips of one second or less, so extend short lines with silence to 1.1 seconds.
     public static func padded(_ clip: [Float]) -> [Float] {
         clip + [Float](repeating: 0, count: max(0, 17600 - clip.count))
@@ -35,6 +44,42 @@ public struct Phrases {
     /// holds about half a second of speech, too little for more than a dozen letters.
     public static func isPlausible(_ line: String, for clip: [Float]) -> Bool {
         clip.count > 16000 || line.filter(\.isLetter).count <= 12
+    }
+}
+
+public struct Clip: Equatable, Sendable {
+    public let samples: [Float]
+    public let finished: Bool
+    public init(samples: [Float], finished: Bool) {
+        self.samples = samples
+        self.finished = finished
+    }
+
+    /// Music often produces a one-letter draft. A second of speech holds more than that.
+    public func accepts(_ line: String) -> Bool {
+        finished ? !line.isEmpty : line.filter(\.isLetter).count > 1
+    }
+}
+
+/// Audio waiting to be recognized: the newest two finished lines, then the newest draft.
+public struct ClipQueue: Sendable {
+    private var lines = [[Float]]()
+    private var draft: [Float]?
+
+    public init() {}
+    public var hasFinished: Bool { !lines.isEmpty }
+
+    public mutating func update(_ samples: [Float]) { draft = samples }
+
+    public mutating func finish(_ samples: [Float]) {
+        draft = nil
+        lines = (lines + [samples]).suffix(2)
+    }
+
+    public mutating func next() -> Clip? {
+        if !lines.isEmpty { return Clip(samples: lines.removeFirst(), finished: true) }
+        defer { draft = nil }
+        return draft.map { Clip(samples: $0, finished: false) }
     }
 }
 

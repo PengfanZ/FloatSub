@@ -36,7 +36,7 @@ extension Session {
                 var dialogue = Dialogue()
                 let translationStart = ContinuousClock.now
                 if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
-                    let text = try await engine.translate(prompt)
+                    let text = try await engine.translate(prompt) ?? ""
                     print(code, "took", translationStart.duration(to: .now))
                     guard !text.isEmpty else { throw Failure("Empty translation.") }
                     if file != nil { print(code, text) }
@@ -81,7 +81,12 @@ extension Session {
             }
             defer { timeout.cancel() }
             var iterator = audio.feed.stream.makeAsyncIterator()
-            guard let clip = try await iterator.next() else { throw Failure("Capture ended early.") }
+            var line: [Float]?
+            while line == nil {
+                guard try await iterator.next() != nil else { throw Failure("Capture ended early.") }
+                while line == nil, let clip = audio.next() { line = clip.finished ? clip.samples : nil }
+            }
+            guard let clip = line else { throw Failure("Capture ended early.") }
             await audio.stop()
             print("Captured", clip.count, "samples")
             return clip

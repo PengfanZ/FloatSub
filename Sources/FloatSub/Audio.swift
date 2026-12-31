@@ -1,9 +1,13 @@
 import ScreenCaptureKit
 import AVFoundation
+import os
 import CaptionCore
 
 final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
-    let feed = AsyncThrowingStream<[Float], Error>.makeStream(bufferingPolicy: .bufferingNewest(2))
+    /// Signals new audio. The clips wait in the queue, where a finished line replaces its draft.
+    let feed = AsyncThrowingStream<Void, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    private let queue = OSAllocatedUnfairLock(initialState: ClipQueue())
+    var hasFinishedLine: Bool { queue.withLock { $0.hasFinished } }
     private var stream: SCStream?
     private var resampler = SpeechResampler()
     private var phrases = Phrases()
@@ -30,6 +34,8 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
         try await capture.startCapture()
     }
 
+    func next() -> Clip? { queue.withLock { $0.next() } }
+
     func stop() async {
         feed.continuation.finish()
         try? await stream?.stopCapture()
@@ -55,8 +61,18 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
             CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
         }
         guard status == noErr else { return }
-        let mono = resampler.convert(floats)
-        if let clip = phrases.append(mono) { feed.continuation.yield(clip) }
+        receive(resampler.convert(floats))
+    }
+
+    private func receive(_ mono: [Float]) {
+        if let line = phrases.append(mono) {
+            queue.withLock { $0.finish(line) }
+        } else if let draft = phrases.draft() {
+            queue.withLock { $0.update(draft) }
+        } else {
+            return
+        }
+        feed.continuation.yield()
     }
 }
 

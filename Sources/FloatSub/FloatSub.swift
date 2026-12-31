@@ -66,6 +66,7 @@ final class Session: ObservableObject {
         runner = Task {
             let capture = Audio()
             var dialogue = Dialogue()
+            var showingDraft = false
             var failure: String?
             do {
                 let display = try await Audio.requestDisplay()
@@ -83,18 +84,32 @@ final class Session: ObservableObject {
                 try await capture.start(on: display)
                 try Task.checkCancellation()
                 status = source.map { "Listening for \($0.name)…" } ?? "Detecting language…"
-                for try await clip in capture.feed.stream {
-                    try Task.checkCancellation()
-                    let line = try await models.recognize(clip, source: source?.id)
-                    try Task.checkCancellation()
-                    guard !line.text.isEmpty else { continue }
-                    if source == nil { status = "Detected · \(CaptionLanguage.sourceName(line.language))" }
-                    if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
-                        let output = try await models.translate(prompt)
+                for try await _ in capture.feed.stream {
+                    while let clip = capture.next() {
                         try Task.checkCancellation()
-                        if !output.isEmpty { show(line.text, output) }
-                    } else {
-                        show("", line.text)
+                        let outdated: @Sendable () -> Bool = { !clip.finished && capture.hasFinishedLine }
+                        let line = try await models.recognize(clip.samples, source: source?.id)
+                        try Task.checkCancellation()
+                        // The finished line had no words, so its draft was only noise.
+                        if clip.finished && line.text.isEmpty && showingDraft { hide() }
+                        if clip.finished { showingDraft = false }
+                        guard clip.accepts(line.text), !outdated() else { continue }
+                        if source == nil && clip.finished {
+                            status = "Detected · \(CaptionLanguage.sourceName(line.language))"
+                        }
+                        // Given half a sentence, the translator tends to repeat earlier lines, so drafts get no context.
+                        var context = clip.finished ? dialogue : Dialogue()
+                        let prompt = context.prompt(for: line.text, source: line.language, target: target)
+                        if clip.finished { dialogue = context }
+                        if let prompt {
+                            let output = try await models.translate(prompt, unless: outdated)
+                            try Task.checkCancellation()
+                            guard let output, !output.isEmpty else { continue }
+                            show(line.text, output)
+                        } else {
+                            show("", line.text)
+                        }
+                        showingDraft = !clip.finished
                     }
                 }
             } catch {
