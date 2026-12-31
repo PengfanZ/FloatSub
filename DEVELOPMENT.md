@@ -54,6 +54,8 @@ For a different pair, append the audio and subtitle codes. For example, use `"$a
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 
+To measure time to first source text, run `"$app" --check-draft .build/checks/sample.wav ja` or use `auto` instead of `ja`. The check simulates 10 ms capture blocks with 150 ms of preceding silence. It times from the beginning of the file through recognition of the first accepted draft. Compare the same file on the same machine. Model startup, translation, overlay rendering and contention from other phrases are excluded. A short phrase may finish without a draft. Live capture can also discard a draft if the final phrase arrives during recognition.
+
 For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
 
 ## Startup and model files

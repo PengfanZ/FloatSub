@@ -36,7 +36,9 @@ final class Session: ObservableObject {
 
     init() {
         let args = CommandLine.arguments
-        if args.count == 5 && args[1] == "--check-file" {
+        if args.count == 4 && args[1] == "--check-draft" {
+            Task { await checkDraft(URL(fileURLWithPath: args[2]), input: args[3]) }
+        } else if args.count == 5 && args[1] == "--check-file" {
             Task { await runCheck(file: URL(fileURLWithPath: args[2]), input: args[3], outputs: [args[4]]) }
         } else if args.count == 3 && args[1] == "--check-file" {
             Task { await runCheck(file: URL(fileURLWithPath: args[2])) }

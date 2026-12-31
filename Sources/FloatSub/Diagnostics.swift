@@ -58,6 +58,39 @@ extension Session {
         }
     }
 
+    /// Replay 10 ms blocks. This measures the first usable source text, excluding model startup,
+    /// translation, rendering and contention from other phrases.
+    func checkDraft(_ file: URL, input: String) async {
+        busy = true
+        stopping = true
+        do {
+            guard input == "auto" || CaptionLanguage.spoken.contains(where: { $0.id == input })
+            else { throw Failure("Unknown audio language.") }
+            let audio = try readClip(file)
+            try await models.prepare(translation: false) { _ in }
+            var phrases = Phrases()
+            _ = phrases.append([Float](repeating: 0, count: 2400))
+            let start = ContinuousClock.now
+            for offset in stride(from: 0, to: audio.count, by: 160) {
+                let end = min(offset + 160, audio.count)
+                let deadline = start.advanced(by: .microseconds(end * 1_000_000 / 16000))
+                try await Task.sleep(until: deadline, clock: .continuous)
+                if phrases.append(Array(audio[offset..<end])) != nil { break }
+                guard let samples = phrases.draft() else { continue }
+                let clip = Clip(samples: samples, finished: false)
+                let line = try await models.recognize(samples, source: input == "auto" ? nil : input)
+                guard clip.accepts(line.text) else { continue }
+                print("Audio at draft:", end * 1000 / 16000, "ms")
+                print("First source draft after", start.duration(to: .now), line.language, line.text)
+                exit(0)
+            }
+            throw Failure("No usable draft in the first phrase.")
+        } catch {
+            print(error.localizedDescription)
+            exit(1)
+        }
+    }
+
     private func readClip(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
