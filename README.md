@@ -10,6 +10,12 @@
 
 *Real FloatSub subtitles at real speed on an M1 Pro. The speech is a computer voice and the video is a drawing.*
 
+### On a real film
+
+[![FloatSub showing live Simplified Chinese subtitles over a film with English dialogue](docs/media/film-demo-play.webp)](https://pengfanz.github.io/FloatSub/#film)
+
+*[Watch the 20-second clip with sound](https://pengfanz.github.io/FloatSub/#film). FloatSub's live subtitles are at the bottom and the film's own Chinese subtitles are at the top. Recorded live on an M1 Pro at real speed. Film: [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Excerpt with subtitles added.*
+
 ## Features
 
 - **Works over your player.** Captions float above YouTube, a video file or a call, and clicks pass through to the app below.

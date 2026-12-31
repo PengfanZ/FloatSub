@@ -10,6 +10,12 @@
 
 *这是 FloatSub 在 M1 Pro 上的真实字幕，未加速。语音为电脑合成，视频画面为插画。*
 
+### 真实影片演示
+
+[![FloatSub 为英语影片显示实时简体中文字幕](docs/media/film-demo-play.webp)](https://pengfanz.github.io/FloatSub/zh/#film)
+
+*[观看 20 秒有声片段](https://pengfanz.github.io/FloatSub/zh/#film)。下方是 FloatSub 的实时字幕，上方是影片自带的中文字幕。在 M1 Pro 上实时录制，未加速。影片：[Tears of Steel](https://mango.blender.org/)，(CC) Blender Foundation | mango.blender.org，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。内容为节选，并添加了字幕。*
+
 ## 功能
 
 - **悬浮在播放器上方。** 可用于 YouTube、本地视频或通话，鼠标点击会穿过字幕，不影响操作。
