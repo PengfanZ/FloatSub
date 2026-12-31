@@ -1,70 +1,65 @@
 # FloatSub
 
-**[Website](https://pengfanz.github.io/FloatSub/)** | **[Source](https://github.com/PengfanZ/FloatSub)**
+**Live translated subtitles for any video on your Mac.** FloatSub listens to your Mac's sound, writes down what people say and shows a translation in a floating box over your video. Everything runs on your Mac, so there is no account, API key or subscription.
 
-A macOS menu bar app for floating multilingual subtitles from system audio. Recognition and translation run on your Mac. No API key, microphone, Python service or separate model server is needed.
+**English** | [简体中文](README.zh-CN.md) | [Website](https://pengfanz.github.io/FloatSub/)
 
-## Build on Apple silicon
+[**Download for Mac**](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip) (Apple silicon, macOS 14 or later)
 
-Use macOS 14 or later with Swift 6 from Xcode 16 or newer, or the matching Command Line Tools. In Terminal, from the unzipped project directory, run
+![FloatSub showing live English subtitles over a video with Japanese speech](docs/media/demo-en.gif)
 
-```sh
-bash build.command
-open dist/FloatSub.app
-```
+*Real FloatSub subtitles at real speed on an M1 Pro. The speech is a computer voice and the video is a drawing.*
 
-The first build needs internet access for Swift packages and the pinned llama.cpp framework. The script verifies the framework checksum, compiles a release build and signs it locally. You can move the app to Applications before launching. It has no Dock icon. Look for the captions bubble in the menu bar.
+## Features
+
+- **Works over your player.** Captions float above YouTube, a video file or a call, and clicks pass through to the app below.
+- **Shows words while people speak.** The original words appear first, then the translation fills in below them.
+- **20 spoken languages.** Pick one or let FloatSub detect it, then choose from 21 subtitle languages.
+- **Private.** Speech recognition and translation run on your Mac. FloatSub does not save audio or transcripts.
+- **Offline after setup.** You need the internet only for the first model download.
+- **No extra audio driver.** FloatSub uses the audio capture built into macOS.
+
+## Install
+
+1. [Download FloatSub.zip](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip), open it and move FloatSub to Applications.
+2. Open FloatSub. macOS will say it cannot verify the app, because FloatSub is not notarized by Apple. Close the message.
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Apple explains this step in [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac).
+
+You can also [build it from source](DEVELOPMENT.md) with one command.
+
+FloatSub needs about 3 GB of disk space for its models and several GB of memory while running. It was tested on an M1 Pro with 16 GB.
 
 ## First use
 
-1. Click the captions bubble. Choose **Audio** and **Subtitles** independently. The default is Japanese to Simplified Chinese. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**. Adjust text size, background opacity and the original line as desired.
-2. Click **Start captions** while online. Allow capture when macOS prompts you. If necessary, enable FloatSub under System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app. A new ad-hoc build may require permission again.
-3. Reserve several GB for the first model download and Core ML compilation. The first Core ML setup can take over 10 minutes on an M1 Pro. Reopen the menu to see elapsed time. Models and the tokenizer stay in `~/Library/Application Support/FloatSub`. Capture starts after model loading.
-4. Play speech in the selected language. Live captions pass clicks through to the player. Click **Stop** before switching languages. Quit to release model memory.
+<img src="docs/media/menu.webp" width="300" align="right" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
 
-### Languages
+1. Click the captions bubble in the menu bar. FloatSub has no Dock icon.
+2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read.
+3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
+4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
+5. Wait for the first setup. FloatSub downloads its models and prepares them for your Mac, which can take over 10 minutes on an M1 Pro.
+6. Play your video in a normal window. Click **Stop** before changing languages.
 
-**Audio** offers Auto-detect and 20 manual choices. Auto-detect runs for each phrase. Choose a fixed language when short lines, music or accents confuse detection. **Subtitles** offers Original plus 21 choices. Select Original to transcribe without translation. Selecting the same language on both sides also displays the transcript once. The original line can be hidden for translations.
+For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
 
-Available languages include Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish, Turkish and Ukrainian. Chinese output has separate Simplified and Traditional options. All pairs share the same local models. Accuracy varies by language and recording.
+## Languages
 
-### Faster startup
+Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish, Turkish and Ukrainian.
 
-FloatSub loads local Whisper and Qwen3 models concurrently. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language works better than auto-detect for short lines, music and accents.
 
-Core ML can recompile models after system or app changes. The elapsed timer includes preparation time. The file check below reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
+## Good to know
 
-After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.
+- **Speed:** in test clips on an M1 Pro, the first words appeared about 2 to 3 seconds after someone started speaking.
+- **Drafts can be wrong.** While someone is still speaking, the translation is a guess and can even say the opposite. The finished line replaces it after a short pause or four seconds of speech, then moves up and dims when the next one starts.
+- **Music and noise** can cause wrong captions, and a busy Mac may skip lines.
+- **Some video will not work.** Protected (DRM) video, exclusive full screen and some Spaces may block the audio or the captions. Try a normal window first.
+- **All sound is included.** FloatSub hears every app, including calls. Start it only when you want captions for what is playing.
 
-## Privacy and limitations
+## Help and feedback
 
-ScreenCaptureKit captures the system mix, including other apps and calls. Start only when you want to caption that audio. FloatSub subscribes to audio buffers only and does not save recordings or transcript files. It downloads model files from Hugging Face and runs inference locally. The last two source lines provide context. Changing the detected language or stopping clears that context.
+Found a problem or want a language added? [Open an issue](https://github.com/PengfanZ/FloatSub/issues). If FloatSub helps you, a star makes it easier for others to find.
 
-While someone is speaking, the app shows the original words first and fills in a draft translation that may change. After a short pause or four seconds of speech, it replaces the draft with the finished line. That line then moves up and dims when the next one starts. It keeps at most two pending clips so it may skip lines on a busy Mac. Background music can trigger incorrect captions. DRM, exclusive full screen and some Spaces may prevent capture or display. Try windowed video first. Latency and translation quality depend on the hardware and audio source.
+## License
 
-## Development
-
-Run `bash build.command` before `bash test.command` on macOS to fetch the framework. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
-
-- [WhisperKit](https://github.com/argmaxinc/WhisperKit) with the [Core ML Whisper Large v3 Turbo 632 MB variant](https://huggingface.co/argmaxinc/whisperkit-coreml)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) with [Qwen3 4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF), using Metal and non-thinking prompts
-
-The project license covers the FloatSub source. Dependencies and model weights retain their respective licenses.
-
-## Local checks on macOS
-
-Quit FloatSub first. To check Japanese to Simplified Chinese and English without capturing system audio, generate a short Japanese sample and run the app from the repository root.
-
-```sh
-mkdir -p .build/checks
-say -v Kyoko -o .build/checks/sample.aiff '今日はいい天気ですね。明日は東京に行きます。'
-afconvert -f WAVE -d LEI16@16000 .build/checks/sample.aiff .build/checks/sample.wav
-app=dist/FloatSub.app/Contents/MacOS/FloatSub
-"$app" --check-file .build/checks/sample.wav
-```
-
-For a different pair, append the audio and subtitle codes. For example, use `"$app" --check-file .build/checks/sample.wav auto fr` for automatic detection and French subtitles. Use `original` for transcription only. See [language codes](Sources/CaptionCore/Languages.swift) for choices including `zh` for Chinese audio and `zh-Hans` or `zh-Hant` for subtitles.
-
-The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
-
-For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
+FloatSub is free under the [MIT license](LICENSE). It is built with [WhisperKit](https://github.com/argmaxinc/WhisperKit) and [llama.cpp](https://github.com/ggml-org/llama.cpp), using the Whisper Large v3 Turbo and Qwen3 4B models. Libraries and models keep their own licenses. See [DEVELOPMENT.md](DEVELOPMENT.md) to build, test or change it.

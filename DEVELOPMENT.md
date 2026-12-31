@@ -1,0 +1,49 @@
+# Development
+
+## Build
+
+Use macOS 14 or later on Apple silicon, with Swift 6 from Xcode 16 or newer, or the matching Command Line Tools.
+
+```sh
+bash build.command
+open dist/FloatSub.app
+```
+
+The first build needs internet access for Swift packages and the pinned llama.cpp framework. The script verifies the framework checksum, compiles a release build and signs it locally. macOS ties the audio permission to the signature. If your keychain has a code signing certificate named "FloatSub Local Signing", the script uses it and macOS keeps the permission across builds. Otherwise a new build may need permission again.
+
+`bash release.command` builds the last commit in a temporary folder and writes `dist/FloatSub.zip` with its checksum.
+
+## Tests and libraries
+
+Run `bash build.command` before `bash test.command` on macOS to fetch the framework. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
+
+- [WhisperKit](https://github.com/argmaxinc/WhisperKit) with the [Core ML Whisper Large v3 Turbo 632 MB variant](https://huggingface.co/argmaxinc/whisperkit-coreml)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) with [Qwen3 4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF), using Metal and non-thinking prompts
+
+The project license covers the FloatSub source. Dependencies and model weights retain their respective licenses.
+
+## Local checks on macOS
+
+Quit FloatSub first. To check Japanese to Simplified Chinese and English without capturing system audio, generate a short Japanese sample and run the app from the repository root.
+
+```sh
+mkdir -p .build/checks
+say -v Kyoko -o .build/checks/sample.aiff '今日はいい天気ですね。明日は東京に行きます。'
+afconvert -f WAVE -d LEI16@16000 .build/checks/sample.aiff .build/checks/sample.wav
+app=dist/FloatSub.app/Contents/MacOS/FloatSub
+"$app" --check-file .build/checks/sample.wav
+```
+
+For a different pair, append the audio and subtitle codes. For example, use `"$app" --check-file .build/checks/sample.wav auto fr` for automatic detection and French subtitles. Use `original` for transcription only. See [language codes](Sources/CaptionCore/Languages.swift) for choices including `zh` for Chinese audio and `zh-Hans` or `zh-Hant` for subtitles.
+
+The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
+
+For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
+
+## Startup and model files
+
+FloatSub loads local Whisper and Qwen3 models concurrently. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+
+Core ML can recompile models after system or app changes. The elapsed timer includes preparation time. The file check above reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
+
+After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.
