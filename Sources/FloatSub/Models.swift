@@ -87,12 +87,14 @@ actor Models {
     }
 
     /// The translation as it is written. It ends with a complete one, unless the line became outdated.
-    nonisolated func translate(_ prompt: String, unless outdated: @escaping @Sendable () -> Bool = { false })
+    /// An update to a draft keeps the draft's wording where it still fits.
+    nonisolated func translate(_ prompt: String, updatingDraft: Bool = false,
+                               unless outdated: @escaping @Sendable () -> Bool = { false })
         -> AsyncThrowingStream<Translation, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let work = Task {
                 do {
-                    try await generate(prompt, unless: outdated) { continuation.yield($0) }
+                    try await generate(prompt, updatingDraft: updatingDraft, unless: outdated) { continuation.yield($0) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -102,9 +104,10 @@ actor Models {
         }
     }
 
-    private func generate(_ prompt: String, unless outdated: () -> Bool, onText: (Translation) -> Void) throws {
+    private func generate(_ prompt: String, updatingDraft: Bool, unless outdated: () -> Bool,
+                          onText: (Translation) -> Void) throws {
         guard let translator else { throw Failure("Qwen unavailable.") }
-        try translator.generate(prompt, unless: outdated, onText: onText)
+        try translator.generate(prompt, updatingDraft: updatingDraft, unless: outdated, onText: onText)
     }
 }
 
@@ -118,6 +121,7 @@ private final class Translator {
     let model: OpaquePointer
     let context: OpaquePointer
     private var cachedPrompt = [llama_token]()
+    private var shown = [llama_token]()
 
     init(_ file: URL) throws {
         llama_backend_init()
@@ -143,7 +147,8 @@ private final class Translator {
         llama_backend_free()
     }
 
-    func generate(_ prompt: String, unless outdated: () -> Bool, onText: (Translation) -> Void) throws {
+    func generate(_ prompt: String, updatingDraft: Bool, unless outdated: () -> Bool,
+                  onText: (Translation) -> Void) throws {
         let vocab = llama_model_get_vocab(model)
         var tokens = [llama_token](repeating: 0, count: 1900)
         let count = llama_tokenize(vocab, prompt, Int32(prompt.utf8.count), &tokens, 1900, false, true)
@@ -163,6 +168,9 @@ private final class Translator {
         // Cancellation or a failed decode must never advertise an unevaluated prefix.
         cachedPrompt = []
         var length = count - Int32(shared)
+        if !updatingDraft { shown = [] }
+        var wording = SteadyWording(shown)
+        var written = [llama_token]()
         var bytes = [UInt8]()
         var buffer = [CChar](repeating: 0, count: 1024)
         for _ in 0..<112 {
@@ -174,7 +182,9 @@ private final class Translator {
             guard result == 0 else { throw Failure("Qwen could not decode the subtitle.") }
             cachedPrompt = promptTokens
             shared = 0
-            let token = llama_sampler_sample(sampler, context, -1)
+            let best = llama_sampler_sample(sampler, context, -1)
+            let scores = llama_get_logits_ith(context, -1)
+            let token = wording.pick(best: best) { scores?[Int($0)] ?? 0 }
             if llama_vocab_is_eog(vocab, token) { break }
             let size = llama_token_to_piece(vocab, token, &buffer, 1024, 0, false)
             guard size >= 0 else { throw Failure("Invalid translation output.") }
@@ -184,9 +194,13 @@ private final class Translator {
             if let text = String(bytes: bytes, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
                 onText(Translation(text: text, complete: false))
             }
+            // The overlay keeps the older draft until the new one is longer.
+            written.append(token)
+            if written.count > shown.count { shown = written }
             tokens[0] = token
             length = 1
         }
+        shown = written
         let text = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         onText(Translation(text: text, complete: true))
     }

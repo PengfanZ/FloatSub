@@ -108,9 +108,10 @@ final class Session: ObservableObject {
                         let action = dialogue.action(for: line.text, source: line.language, target: target,
                                                      finished: clip.finished, translateDrafts: translateDrafts)
                         update { $0.hear(line.text, translating: action != .original) }
+                        let updatingDraft = showingDraft && translateDrafts
                         showingDraft = !clip.finished
                         if case .translate(let prompt) = action {
-                            for try await translation in models.translate(prompt, unless: outdated) {
+                            for try await translation in models.translate(prompt, updatingDraft: updatingDraft, unless: outdated) {
                                 try Task.checkCancellation()
                                 guard !outdated() else { break }
                                 // A partial translation can invert a sentence before its last token.
