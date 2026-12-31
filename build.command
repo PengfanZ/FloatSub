@@ -18,6 +18,10 @@ ditto Vendor/llama.xcframework/macos-arm64_x86_64/llama.framework "$app/Contents
 for resource in "$bin"/*.bundle; do
     if [[ -d "$resource" ]]; then ditto "$resource" "$app/Contents/Resources/$(basename "$resource")"; fi
 done
+# The licenses of the libraries inside the app have to travel with it.
+for license in Licenses/*.txt .build/checkouts/*/LICENSE*; do
+    printf '===== %s =====\n\n' "$license"; cat "$license"; printf '\n\n'
+done > "$app/Contents/Resources/Licenses.txt"
 # macOS ties the audio permission to the signature. A local "FloatSub Local Signing" certificate
 # keeps it across rebuilds. Without one, sign ad hoc, and macOS asks again after each new build.
 identity=$(security find-identity -p codesigning | awk '/"FloatSub Local Signing"/ { id = $2 } END { print id }')
