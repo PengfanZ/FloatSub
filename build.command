@@ -18,7 +18,10 @@ ditto Vendor/llama.xcframework/macos-arm64_x86_64/llama.framework "$app/Contents
 for resource in "$bin"/*.bundle; do
     if [[ -d "$resource" ]]; then ditto "$resource" "$app/Contents/Resources/$(basename "$resource")"; fi
 done
-codesign --force --sign - "$app/Contents/Frameworks/llama.framework"
-codesign --force --sign - "$app"
+# macOS ties the audio permission to the signature. A local "FloatSub Local Signing" certificate
+# keeps it across rebuilds. Without one, sign ad hoc, and macOS asks again after each new build.
+identity=$(security find-identity -p codesigning | awk '/"FloatSub Local Signing"/ { id = $2 } END { print id }')
+codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/llama.framework"
+codesign --force --sign "${identity:--}" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built $app"
