@@ -9,7 +9,7 @@ bash build.command
 open dist/FloatSub.app
 ```
 
-The first build needs internet access for Swift packages and the pinned llama.cpp framework. The script verifies the framework checksum, compiles a release build and signs it locally. macOS ties the audio permission to the signature. If your keychain has a code signing certificate named "FloatSub Local Signing", the script uses it and macOS keeps the permission across builds. Otherwise a new build may need permission again.
+The first build needs internet access for the pinned llama.cpp framework, MLX runtime and Silero detector. The script verifies the framework checksum, compiles a release build and signs it locally. macOS ties the audio permission to the signature. If your keychain has a code signing certificate named "FloatSub Local Signing", the script uses it and macOS keeps the permission across builds. Otherwise a new build may need permission again.
 
 `bash release.command` builds the last commit in a temporary folder and writes `dist/FloatSub.zip` with its checksum.
 
@@ -25,9 +25,10 @@ The submission signs the framework and app with secure timestamps, uploads the Z
 
 ## Tests and libraries
 
-Run `bash build.command` before `bash test.command` on macOS to fetch the framework. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
+Run `bash build.command` before `bash test.command` on macOS to fetch the native libraries and VAD model. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
 
-- [WhisperKit](https://github.com/argmaxinc/WhisperKit) with the [Core ML Whisper Large v3 Turbo 632 MB variant](https://huggingface.co/argmaxinc/whisperkit-coreml)
+- [MLX](https://github.com/ml-explore/mlx) 0.32.5 with the [Qwen3-ASR 0.6B 4-bit checkpoint](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit). The build extracts native headers, a dynamic library and Metal kernels from the macOS 14 arm64 wheel. No Python runtime is required.
+- [Silero VAD v6](https://huggingface.co/FluidInference/silero-vad-coreml) on the CPU. Each 32 ms frame reuses 4 ms of context. The detector keeps up to 352 ms of leading audio and finishes speech after 224 ms of inactivity. The first draft is due after 320 ms of detected speech with at least 240 ms voiced. Subsequent drafts are spaced by 576 ms, or 448 ms until text is recognized.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) with [Qwen3 4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF), using Metal and non-thinking prompts
 
 The project license covers the FloatSub source. Dependencies and model weights retain their respective licenses.
@@ -54,14 +55,14 @@ For a different pair, append the audio and subtitle codes. For example, use `"$a
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 
-To measure time to first source text, run `"$app" --check-draft .build/checks/sample.wav ja` or use `auto` instead of `ja`. The check simulates 10 ms capture blocks with 150 ms of preceding silence. It times from the beginning of the file through recognition of the first accepted draft. Compare the same file on the same machine. Model startup, translation, overlay rendering and contention from other phrases are excluded. A short phrase may finish without a draft. Live capture can also discard a draft if the final phrase arrives during recognition.
+To measure time to first source text, run `"$app" --check-draft .build/checks/sample.wav ja` or use `auto` instead of `ja`. The check simulates 10 ms capture blocks through the same voice detector as the app. It times from the beginning of the file through recognition of the first accepted draft. Compare the same file on the same machine. Model startup, translation, overlay rendering and contention from other phrases are excluded. A short phrase may finish without a draft. Live capture can also discard a draft if the final phrase arrives during recognition.
 
 For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
 
 ## Startup and model files
 
-FloatSub loads local Whisper and Qwen3 models concurrently. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+FloatSub warms the Qwen3-ASR Metal kernels before starting audio capture and loads Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
 
-Core ML can recompile models after system or app changes. The elapsed timer includes preparation time. The file check above reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
+System or app changes may cause the Metal kernels to compile again. The elapsed timer includes preparation time. The file check above reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
 
 After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.

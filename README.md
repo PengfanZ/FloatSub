@@ -20,7 +20,7 @@
 
 - **Works over your player.** Captions float above YouTube, a video file or a call, and clicks pass through to the app below.
 - **Shows words while people speak.** The original words appear first, then the translation fills in below them.
-- **20 spoken languages.** Pick one or let FloatSub detect it, then choose from 21 subtitle languages.
+- **19 spoken languages.** Pick one or let FloatSub detect it, then choose from 21 subtitle languages.
 - **Private.** Speech recognition and translation run on your Mac. FloatSub does not save audio or transcripts.
 - **Offline after setup.** You need the internet only for the first model download.
 - **No extra audio driver.** FloatSub uses the audio capture built into macOS.
@@ -43,7 +43,7 @@ FloatSub needs about 3 GB of disk space for its models and several GB of memory 
 2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read. Subtitles start in your Mac's language.
 3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
 4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
-5. Wait for the first setup. FloatSub downloads its models and prepares them for your Mac, which can take over 10 minutes on an M1 Pro.
+5. Wait for the first setup. FloatSub downloads Qwen3-ASR on first use, including when upgrading from Whisper. The existing Qwen3 translation model can be reused.
 6. Play your video in a normal window. Click **Stop** before changing languages.
 
 For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
@@ -52,7 +52,7 @@ The menu follows your Mac's language and comes in English, Simplified Chinese an
 
 ## Languages
 
-Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish, Turkish and Ukrainian.
+Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish and Turkish. Ukrainian is also available as a subtitle language.
 
 Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language works better than auto-detect for short lines, music and accents.
 
@@ -70,4 +70,4 @@ Found a problem or want the menu in your language? [Open an issue](https://githu
 
 ## License
 
-FloatSub is free under the [MIT license](LICENSE). It is built with [WhisperKit](https://github.com/argmaxinc/WhisperKit) and [llama.cpp](https://github.com/ggml-org/llama.cpp), using the Whisper Large v3 Turbo and Qwen3 4B models. Libraries and models keep their own licenses. See [DEVELOPMENT.md](DEVELOPMENT.md) to build, test or change it.
+FloatSub is free under the [MIT license](LICENSE). It is built with [Silero VAD](https://github.com/snakers4/silero-vad), [MLX](https://github.com/ml-explore/mlx) and [llama.cpp](https://github.com/ggml-org/llama.cpp), using Qwen3-ASR 0.6B for speech recognition and Qwen3 4B for translation. Libraries and models keep their own licenses. See [DEVELOPMENT.md](DEVELOPMENT.md) to build, test or change it.
