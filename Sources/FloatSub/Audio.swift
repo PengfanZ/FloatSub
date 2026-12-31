@@ -1,0 +1,63 @@
+import ScreenCaptureKit
+import AVFoundation
+import CaptionCore
+
+final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
+    let feed = AsyncThrowingStream<[Float], Error>.makeStream(bufferingPolicy: .bufferingNewest(2))
+    private var stream: SCStream?
+    private var phrases = Phrases()
+
+    func start() async throws {
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        guard let display = content.displays.first else { throw Failure("No display available.") }
+        let config = SCStreamConfiguration()
+        config.width = 2
+        config.height = 2
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+        config.capturesAudio = true
+        config.excludesCurrentProcessAudio = true
+        config.channelCount = 1
+        config.sampleRate = 48000
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let capture = SCStream(filter: filter, configuration: config, delegate: self)
+        try capture.addStreamOutput(self, type: .audio, sampleHandlerQueue: DispatchQueue(label: "FloatSub.Audio"))
+        stream = capture
+        try await capture.startCapture()
+    }
+
+    func stop() async {
+        feed.continuation.finish()
+        try? await stream?.stopCapture()
+        stream = nil
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        feed.continuation.finish(throwing: error)
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .audio, buffer.isValid, buffer.numSamples > 0,
+              let description = buffer.formatDescription,
+              let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
+              let data = buffer.dataBuffer else { return }
+        guard format.mSampleRate == 48000, format.mChannelsPerFrame == 1,
+              format.mBitsPerChannel == 32, format.mFormatFlags & kAudioFormatFlagIsFloat != 0 else {
+            feed.continuation.finish(throwing: Failure("Expected mono 48 kHz floating-point audio."))
+            return
+        }
+        var floats = [Float](repeating: 0, count: buffer.numSamples)
+        let status = floats.withUnsafeMutableBytes {
+            CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
+        }
+        guard status == noErr else { return }
+        let mono = stride(from: 0, to: floats.count - 2, by: 3).map { i -> Float in
+            (floats[i] + floats[i + 1] + floats[i + 2]) / 3
+        }
+        if let clip = phrases.append(mono) { feed.continuation.yield(clip) }
+    }
+}
+
+struct Failure: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}

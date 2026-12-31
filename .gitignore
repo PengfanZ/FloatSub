@@ -1,0 +1,6 @@
+.build/
+Vendor/
+dist/
+.swiftpm/
+.DS_Store
+*.gguf

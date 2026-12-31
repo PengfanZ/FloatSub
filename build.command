@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p Vendor
+if [[ ! -d Vendor/llama.xcframework ]]; then
+    curl -fL --retry 3 https://github.com/ggml-org/llama.cpp/releases/download/b6500/llama-b6500-xcframework.zip -o Vendor/lib.zip
+    echo "00e8636fdb02a2cbfec5612d8835b1cc33a1a23242195db331933ce7d4514975  Vendor/lib.zip" | shasum -a 256 -c -
+    unzip -qo Vendor/lib.zip -d Vendor
+    mv Vendor/build-apple/llama.xcframework Vendor/
+fi
+swift build -c release --product FloatSub
+bin=$(swift build -c release --show-bin-path)
+app=dist/FloatSub.app
+mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
+cp "$bin/FloatSub" "$app/Contents/MacOS/"
+cp Info.plist "$app/Contents/"
+ditto Vendor/llama.xcframework/macos-arm64_x86_64/llama.framework "$app/Contents/Frameworks/llama.framework"
+for resource in "$bin"/*.bundle; do
+    if [[ -d "$resource" ]]; then ditto "$resource" "$app/Contents/Resources/$(basename "$resource")"; fi
+done
+codesign --force --sign - "$app/Contents/Frameworks/llama.framework"
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+echo "Built $app"

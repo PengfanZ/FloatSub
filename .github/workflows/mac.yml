@@ -1,0 +1,16 @@
+name: macOS
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.command
+      - run: swift test -c release
+      - run: ditto -c -k --keepParent dist/FloatSub.app FloatSub.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloatSub-macOS
+          path: FloatSub.zip
