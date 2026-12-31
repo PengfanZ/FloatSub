@@ -19,7 +19,7 @@ extension Session {
             }
             let engine = models
             let start = ContinuousClock.now
-            try await engine.prepare(translation: translate) { print($0) }
+            try await engine.prepare(translation: translate) { print(String(localized: $0)) }
             print("Models ready after", start.duration(to: .now))
             if await engine.hasCachedFiles() {
                 let restart = ContinuousClock.now

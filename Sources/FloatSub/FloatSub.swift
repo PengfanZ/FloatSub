@@ -12,9 +12,14 @@ struct FloatSubApp: App {
     }
 }
 
+/// A language name in the language the app is shown in.
+private func shownName(_ code: String) -> String {
+    CaptionLanguage.displayName(code, in: Bundle.main.preferredLocalizations.first ?? "en")
+}
+
 @MainActor
 final class Session: ObservableObject {
-    @Published var status = "Ready"
+    @Published var status: LocalizedStringResource = "Ready"
     @Published var needsPermission = false
     @Published var preparationStarted: Date?
     @Published var busy = false
@@ -66,7 +71,7 @@ final class Session: ObservableObject {
             let capture = Audio()
             var dialogue = Dialogue()
             var showingDraft = false
-            var failure: String?
+            var failure: LocalizedStringResource?
             do {
                 let display = try await Audio.requestDisplay()
                 try Task.checkCancellation()
@@ -82,7 +87,7 @@ final class Session: ObservableObject {
                 status = "Starting system audio…"
                 try await capture.start(on: display)
                 try Task.checkCancellation()
-                status = source.map { "Listening for \($0.name)…" } ?? "Detecting language…"
+                status = source.map { "Listening for \(shownName($0.id))…" } ?? "Detecting language…"
                 for try await _ in capture.feed.stream {
                     while let clip = capture.next() {
                         try Task.checkCancellation()
@@ -96,7 +101,7 @@ final class Session: ObservableObject {
                         }
                         guard clip.accepts(line.text), !outdated() else { continue }
                         if source == nil && clip.finished {
-                            status = "Detected · \(CaptionLanguage.sourceName(line.language))"
+                            status = "Detected · \(shownName(line.language))"
                         }
                         // Given half a sentence, the translator tends to repeat earlier lines, so drafts get no context.
                         var context = clip.finished ? dialogue : Dialogue()
@@ -119,7 +124,7 @@ final class Session: ObservableObject {
                         needsPermission = true
                         failure = "Allow FloatSub in Screen & System Audio Recording, then quit and reopen FloatSub."
                     } else {
-                        failure = error.localizedDescription
+                        failure = "\(error.localizedDescription)"
                     }
                 }
             }
@@ -133,7 +138,7 @@ final class Session: ObservableObject {
         }
     }
 
-    private func setStatus(_ value: String) { if !stopping { status = value } }
+    private func setStatus(_ value: LocalizedStringResource) { if !stopping { status = value } }
 
     func stop() {
         stopping = true
@@ -246,11 +251,11 @@ struct Controls: View {
             Group {
                 Picker("Audio", selection: $spokenCode) {
                     Text("Auto-detect").tag("auto")
-                    ForEach(CaptionLanguage.spoken) { Text($0.name).tag($0.id) }
+                    ForEach(CaptionLanguage.spoken) { Text(shownName($0.id)).tag($0.id) }
                 }
                 Picker("Subtitles", selection: $subtitleCode) {
                     Text("Original").tag("original")
-                    ForEach(CaptionLanguage.subtitles) { Text($0.name).tag($0.id) }
+                    ForEach(CaptionLanguage.subtitles) { Text(shownName($0.id)).tag($0.id) }
                 }
             }.pickerStyle(.menu).disabled(session.busy || session.preview)
             Text(session.status).fixedSize(horizontal: false, vertical: true)

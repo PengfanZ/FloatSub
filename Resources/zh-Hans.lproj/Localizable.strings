@@ -1,0 +1,52 @@
+/* Menu */
+"On device" = "本机处理";
+"Audio" = "语音";
+"Auto-detect" = "自动检测";
+"Subtitles" = "字幕";
+"Original" = "仅显示原文";
+"Start captions" = "开始字幕";
+"Stop" = "停止";
+"Preparing models" = "正在准备模型";
+"Open Privacy Settings" = "打开隐私设置";
+"Load saved models at launch" = "启动时加载已保存的模型";
+"Uses several GB of memory. Audio capture waits for Start." = "会占用数 GB 内存。点按“开始字幕”后才会捕获音频。";
+"Show original above translation" = "在译文上方显示原文";
+"Text size" = "文字大小";
+"Background" = "背景";
+"Preview and position" = "预览并调整位置";
+"Finish positioning" = "完成调整";
+"Drag the preview to move it." = "拖动预览字幕即可调整位置。";
+"Choose a specific audio language for short phrases. Live captions let clicks through." = "如果短句较多，请手动选择语音语言。实时字幕不会阻挡鼠标点击。";
+"Quit" = "退出";
+
+/* Status */
+"Ready" = "就绪";
+"Requesting system audio access…" = "正在请求系统音频权限…";
+"Preparing models…" = "正在准备模型…";
+"Starting system audio…" = "正在启动系统音频…";
+"Listening for %@…" = "正在聆听%@…";
+"Detecting language…" = "正在检测语言…";
+"Detected · %@" = "检测到 · %@";
+"Stopping…" = "正在停止…";
+"Loading saved models…" = "正在加载已保存的模型…";
+"Models ready" = "模型已就绪";
+"Downloading Whisper Turbo…" = "正在下载 Whisper Turbo…";
+"Loading Whisper · first run may take minutes" = "正在加载 Whisper · 首次运行可能需要几分钟";
+"Downloading Qwen3 · 2.5 GB…" = "正在下载 Qwen3 · 2.5 GB…";
+"Verifying Qwen3…" = "正在验证 Qwen3…";
+"Loading Qwen3…" = "正在加载 Qwen3…";
+
+/* Problems */
+"Couldn’t preload models. Press Start to retry." = "无法预先加载模型。请点按“开始字幕”重试。";
+"Allow FloatSub in Screen & System Audio Recording, then quit and reopen FloatSub." = "请在“录屏与系统录音”中允许 FloatSub，然后退出并重新打开 FloatSub。";
+"No display available." = "没有可用的显示器。";
+"Expected mono 48 kHz floating-point audio." = "系统音频格式不受支持（需要 48 kHz 单声道浮点音频）。";
+"Qwen download failed. Check the connection and retry." = "Qwen 下载失败。请检查网络连接后重试。";
+"Incomplete or changed Qwen model. Retry the download." = "Qwen 模型不完整或已更改。请重新下载。";
+"Whisper unavailable." = "Whisper 不可用。";
+"Qwen unavailable." = "Qwen 不可用。";
+"Cannot load Qwen3." = "无法加载 Qwen3。";
+"Cannot allocate translation memory." = "无法分配翻译所需的内存。";
+"Could not prepare subtitle text." = "无法准备字幕文本。";
+"Qwen could not decode the subtitle." = "Qwen 无法处理这条字幕。";
+"Invalid translation output." = "翻译结果无效。";

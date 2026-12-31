@@ -20,7 +20,7 @@ actor Models {
             .allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    func prepare(translation: Bool = true, status: @Sendable (String) async -> Void) async throws {
+    func prepare(translation: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         if whisper == nil {
             let marker = base.appending(path: "whisper-path")

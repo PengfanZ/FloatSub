@@ -14,6 +14,7 @@ app=dist/FloatSub.app
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
 cp "$bin/FloatSub" "$app/Contents/MacOS/"
 cp Info.plist "$app/Contents/"
+for language in Resources/*.lproj; do ditto "$language" "$app/Contents/Resources/$(basename "$language")"; done
 ditto Vendor/llama.xcframework/macos-arm64_x86_64/llama.framework "$app/Contents/Frameworks/llama.framework"
 for resource in "$bin"/*.bundle; do
     if [[ -d "$resource" ]]; then ditto "$resource" "$app/Contents/Resources/$(basename "$resource")"; fi

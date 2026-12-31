@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
     <key>CFBundleName</key><string>FloatSub</string>
     <key>CFBundleIdentifier</key><string>local.floatsub.mac</string>
     <key>CFBundleExecutable</key><string>FloatSub</string>

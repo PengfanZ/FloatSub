@@ -78,5 +78,5 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
 
 struct Failure: LocalizedError {
     let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    init(_ message: String.LocalizationValue) { errorDescription = String(localized: message) }
 }

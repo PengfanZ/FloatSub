@@ -44,4 +44,10 @@ public struct CaptionLanguage: Identifiable, Sendable {
             ?? Locale(identifier: "en").localizedString(forLanguageCode: code)
             ?? "spoken"
     }
+
+    /// The name to show in the app. Prompts keep the English `name`.
+    public static func displayName(_ code: String, in language: String) -> String {
+        if language.hasPrefix("en") { return (spoken + subtitles).first { $0.id == code }?.name ?? sourceName(code) }
+        return Locale(identifier: language).localizedString(forIdentifier: code) ?? sourceName(code)
+    }
 }
