@@ -25,6 +25,17 @@ public struct Phrases {
         defer { self = Phrases() }
         return voiced >= 2400 ? samples : nil
     }
+
+    /// WhisperKit skips clips of one second or less, so extend short lines with silence to 1.1 seconds.
+    public static func padded(_ clip: [Float]) -> [Float] {
+        clip + [Float](repeating: 0, count: max(0, 17600 - clip.count))
+    }
+
+    /// Whisper can invent a whole sentence from a click or beep. A clip of one second or less
+    /// holds about half a second of speech, too little for more than a dozen letters.
+    public static func isPlausible(_ line: String, for clip: [Float]) -> Bool {
+        clip.count > 16000 || line.filter(\.isLetter).count <= 12
+    }
 }
 
 public struct Dialogue {

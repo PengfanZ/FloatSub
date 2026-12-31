@@ -80,10 +80,10 @@ actor Models {
         guard let whisper else { throw Failure("Whisper unavailable.") }
         let options = DecodingOptions(language: source, temperatureFallbackCount: 0,
                                       sampleLength: 96, detectLanguage: source == nil, skipSpecialTokens: true)
-        let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: clip, decodeOptions: options)
+        let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: Phrases.padded(clip), decodeOptions: options)
         let line = results.flatMap(\.segments).filter { $0.noSpeechProb < 0.65 }
             .map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
-        return (line, source ?? results.first?.language ?? "und")
+        return (Phrases.isPlausible(line, for: clip) ? line : "", source ?? results.first?.language ?? "und")
     }
 
     func translate(_ prompt: String) throws -> String {

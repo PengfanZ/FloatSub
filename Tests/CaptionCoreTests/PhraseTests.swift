@@ -20,6 +20,31 @@ struct PhraseTests {
         #expect(p.append(block)?.count == 64000)
     }
 
+    @Test func testShortClipsAreLongEnoughToRecognize() {
+        let word = [Float](repeating: 0.2, count: 9440)
+        let clip = Phrases.padded(word)
+        // WhisperKit skips clips of one second or less, and rescans leftovers longer than that.
+        #expect(clip.count > 16000 && clip.count < 32000)
+        #expect(Array(clip.prefix(word.count)) == word)
+        #expect(clip.dropFirst(word.count).allSatisfy { $0 == 0 })
+        #expect(Phrases.padded([Float](repeating: 0.2, count: 16000)).count > 16000)
+    }
+
+    @Test func testLongerClipsAreNotPadded() {
+        let line = [Float](repeating: 0.2, count: 33920)
+        #expect(Phrases.padded(line) == line)
+    }
+
+    @Test func testLongLinesFromShortNoisesAreRejected() {
+        let short = [Float](repeating: 0.2, count: 13600)
+        let long = [Float](repeating: 0.2, count: 33920)
+        #expect(!Phrases.isPlausible("ご視聴ありがとうございました。", for: short))
+        #expect(Phrases.isPlausible("ご視聴ありがとうございました。", for: long))
+        for word in ["はい。", "ありがとう", "Thank you.", "谢谢"] {
+            #expect(Phrases.isPlausible(word, for: short))
+        }
+    }
+
     @Test func testContext() throws {
         var d = Dialogue()
         #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)
