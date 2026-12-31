@@ -18,6 +18,7 @@
  * -------
  * - No requests are sent before the visitor opts in via the consent banner.
  * - Consent is stored in localStorage and can be withdrawn at any time.
+ * - Withdrawing consent also deletes this site's Google Analytics cookies.
  * - Only page views and CTA click events are tracked. No app usage, audio,
  *   or content data is collected.
  */
@@ -36,6 +37,18 @@ function setConsent(value) {
 
 function removeConsent() {
   localStorage.removeItem(CONSENT_KEY);
+}
+
+function deleteCookie(name) {
+  const expired = name + '=; Max-Age=0; path=/';
+  document.cookie = expired;
+  document.cookie = expired + '; domain=' + location.hostname;
+}
+
+function removeAnalyticsCookies() {
+  deleteCookie('_ga_' + GA4_MEASUREMENT_ID.slice(2));
+  // _ga is shared by every GA4 site on this host, so keep it if another uses it
+  if (!/(^|; )_ga_/.test(document.cookie)) deleteCookie('_ga');
 }
 
 function loadGtag() {
@@ -88,6 +101,7 @@ function handleWithdraw() {
   if (s) s.remove();
   window.dataLayer = [];
   window.gtag = undefined;
+  removeAnalyticsCookies();
   showBanner();
 }
 
