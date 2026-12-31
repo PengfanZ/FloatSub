@@ -5,7 +5,9 @@ public struct Phrases {
     private var samples = [Float]()
     private var voiced = 0
     private var quiet = 0
-    private var drafted = 0
+    private var leadingSilence = 0
+    private var lastDraft = 0
+    private var drafts = 0
 
     public init() {}
 
@@ -13,6 +15,7 @@ public struct Phrases {
         guard !block.isEmpty else { return nil }
         samples += block
         if block.reduce(Float.zero, { $0 + $1 * $1 }) > 0.000016 * Float(block.count) {
+            if voiced == 0 { leadingSilence = samples.count - block.count }
             voiced += block.count
             quiet = 0
         } else {
@@ -27,11 +30,14 @@ public struct Phrases {
         return voiced >= 2400 ? samples : nil
     }
 
-    /// The unfinished line, once per second of new speech. Stops at 2.5 seconds, because recognizing
-    /// a later draft would hold up the finished line.
+    /// Start the first draft 400 ms after speech begins, excluding retained silence.
+    /// Keep the two-draft budget and leave the last stretch free for the finished line.
     public mutating func draft() -> [Float]? {
-        guard voiced >= 2400, quiet == 0, samples.count - drafted >= 16000, samples.count <= 40000 else { return nil }
-        drafted = samples.count
+        guard quiet == 0, voiced >= 3840, drafts < 2, samples.count <= 40000 else { return nil }
+        let elapsed = samples.count - leadingSilence
+        guard elapsed >= 6400, drafts == 0 || elapsed - lastDraft >= 16000 else { return nil }
+        drafts += 1
+        lastDraft = elapsed
         return samples
     }
 
@@ -55,7 +61,7 @@ public struct Clip: Equatable, Sendable {
         self.finished = finished
     }
 
-    /// Music often produces a one-letter draft. A second of speech holds more than that.
+    /// Music often produces a one-letter draft. Wait for more evidence before displaying it.
     public func accepts(_ line: String) -> Bool {
         finished ? !line.isEmpty : line.filter(\.isLetter).count > 1
     }
