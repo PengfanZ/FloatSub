@@ -1,51 +1,33 @@
 import Foundation
 import CryptoKit
-import WhisperKit
 import CaptionCore
 import llama
 
 actor Models {
     private let base = URL.applicationSupportDirectory.appending(path: "FloatSub")
-    private let variant = "openai_whisper-large-v3-v20240930_turbo_632MB"
     private let filename = "Qwen3-4B-Q4_K_M.gguf"
-    private var whisper: WhisperKit?
+    private var recognizer: SpeechModel?
     private var translator: Translator?
 
     func hasCachedFiles() -> Bool {
-        guard let path = try? String(contentsOf: base.appending(path: "whisper-path"), encoding: .utf8),
-              FileManager.default.fileExists(atPath: path) else { return false }
-        let tokenizer = base.appending(path: "models/openai/whisper-large-v3")
-        return [base.appending(path: filename), tokenizer.appending(path: "tokenizer.json"),
-                tokenizer.appending(path: "tokenizer_config.json"), tokenizer.appending(path: "config.json")]
-            .allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
+        SpeechModel.cached(at: base.appending(path: SpeechModel.directory)) &&
+            FileManager.default.fileExists(atPath: base.appending(path: filename).path)
     }
 
     func prepare(translation: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        if whisper == nil {
-            let marker = base.appending(path: "whisper-path")
-            let folder: URL
-            if let path = try? String(contentsOf: marker, encoding: .utf8),
-               FileManager.default.fileExists(atPath: path) {
-                folder = URL(fileURLWithPath: path)
-            } else {
-                await status("Downloading Whisper Turbo…")
-                folder = try await WhisperKit.download(variant: variant, downloadBase: base)
+        if recognizer == nil {
+            let folder = base.appending(path: SpeechModel.directory)
+            if !SpeechModel.cached(at: folder) {
+                await status("Downloading Qwen3-ASR · 711 MB…")
+                try await SpeechModel.download(to: folder)
             }
             try Task.checkCancellation()
-            await status("Loading Whisper · first run may take minutes")
-            let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: base,
-                                          verbose: false, load: true, download: false)
-            let qwen = base.appending(path: filename)
-            if translation && translator == nil && FileManager.default.fileExists(atPath: qwen.path) {
-                // Native Qwen setup can overlap Core ML loading when both files are local.
-                async let recognition = WhisperKit(config)
-                translator = try Translator(qwen)
-                whisper = try await recognition
-            } else {
-                whisper = try await WhisperKit(config)
-            }
-            try folder.path.write(to: marker, atomically: true, encoding: .utf8)
+            await status("Loading Qwen3-ASR…")
+            let model = try SpeechModel(folder: folder)
+            // Compile the first Metal kernels before starting the capture clock.
+            _ = try model.recognize([Float](repeating: 0, count: 6400), source: "en")
+            recognizer = model
         }
         try Task.checkCancellation()
         if translation && translator == nil {
@@ -77,13 +59,8 @@ actor Models {
     }
 
     func recognize(_ clip: [Float], source: String?) async throws -> (text: String, language: String) {
-        guard let whisper else { throw Failure("Whisper unavailable.") }
-        let options = DecodingOptions(language: source, temperatureFallbackCount: 0,
-                                      sampleLength: 96, detectLanguage: source == nil, skipSpecialTokens: true)
-        let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: Phrases.padded(clip), decodeOptions: options)
-        let line = results.flatMap(\.segments).filter { $0.noSpeechProb < 0.65 }
-            .map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
-        return (Phrases.isPlausible(line, for: clip) ? line : "", source ?? results.first?.language ?? "und")
+        guard let recognizer else { throw Failure("Qwen3-ASR unavailable.") }
+        return try recognizer.recognize(clip, source: source)
     }
 
     /// The translation as it is written. It ends with a complete one, unless the line became outdated.
@@ -104,10 +81,10 @@ actor Models {
         }
     }
 
-    private func generate(_ prompt: String, updatingDraft: Bool, unless outdated: () -> Bool,
-                          onText: (Translation) -> Void) throws {
+    private func generate(_ prompt: String, updatingDraft: Bool, unless outdated: @Sendable () -> Bool,
+                          onText: @Sendable (Translation) -> Void) async throws {
         guard let translator else { throw Failure("Qwen unavailable.") }
-        try translator.generate(prompt, updatingDraft: updatingDraft, unless: outdated, onText: onText)
+        try await translator.generate(prompt, updatingDraft: updatingDraft, unless: outdated, onText: onText)
     }
 }
 
@@ -116,8 +93,8 @@ struct Translation: Sendable {
     let complete: Bool
 }
 
-// Only accessed through the Models actor, which serializes access to the native context.
-private final class Translator {
+// Serialize the native context independently so Qwen3-ASR can recognize the next clip.
+private actor Translator {
     let model: OpaquePointer
     let context: OpaquePointer
     private var cachedPrompt = [llama_token]()

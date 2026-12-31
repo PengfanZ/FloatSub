@@ -28,7 +28,7 @@ extension Session {
             }
             let recognitionStart = ContinuousClock.now
             let line = try await engine.recognize(clip, source: input == "auto" ? nil : input)
-            print("Whisper took", recognitionStart.duration(to: .now))
+            print("Qwen3-ASR took", recognitionStart.duration(to: .now))
             guard !line.text.isEmpty else { throw Failure("No speech recognized.") }
             if file != nil { print(line.language, line.text) }
             for code in outputs {
@@ -68,17 +68,17 @@ extension Session {
             else { throw Failure("Unknown audio language.") }
             let audio = try readClip(file)
             try await models.prepare(translation: false) { _ in }
-            var phrases = Phrases()
-            _ = phrases.append([Float](repeating: 0, count: 2400))
+            let capture = Audio()
+            try capture.prepareDetector()
             let start = ContinuousClock.now
             for offset in stride(from: 0, to: audio.count, by: 160) {
                 let end = min(offset + 160, audio.count)
                 let deadline = start.advanced(by: .microseconds(end * 1_000_000 / 16000))
                 try await Task.sleep(until: deadline, clock: .continuous)
-                if phrases.append(Array(audio[offset..<end])) != nil { break }
-                guard let samples = phrases.draft() else { continue }
-                let clip = Clip(samples: samples, finished: false)
-                let line = try await models.recognize(samples, source: input == "auto" ? nil : input)
+                capture.receive(Array(audio[offset..<end]))
+                guard let clip = capture.next() else { continue }
+                if clip.finished { break }
+                let line = try await models.recognize(clip.samples, source: input == "auto" ? nil : input)
                 guard clip.accepts(line.text) else { continue }
                 print("Audio at draft:", end * 1000 / 16000, "ms")
                 print("First source draft after", start.duration(to: .now), line.language, line.text)

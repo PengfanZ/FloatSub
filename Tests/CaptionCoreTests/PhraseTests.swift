@@ -6,33 +6,32 @@ struct PhraseTests {
     @Test func testPauseAndReset() {
         var p = Phrases()
         let quiet = [Float](repeating: 0, count: 1600)
-        for _ in 0..<100 { #expect(p.append(quiet) == nil) }
-        #expect(p.append([Float](repeating: 0.2, count: 3200)) == nil)
-        for _ in 0..<3 { #expect(p.append(quiet) == nil) }
-        #expect(p.append(quiet)?.count == 12000)
-        #expect(p.append(quiet) == nil)
+        for _ in 0..<100 { #expect(p.append(quiet, speech: false) == nil) }
+        #expect(p.append([Float](repeating: 0.2, count: 3200), speech: true) == nil)
+        for _ in 0..<2 { #expect(p.append(quiet, speech: false) == nil) }
+        #expect(p.append(quiet, speech: false)?.count == 5632 + 3200 + 4800)
+        #expect(p.append(quiet, speech: false) == nil)
     }
 
     @Test func testContinuousAudio() {
         var p = Phrases()
         let block = [Float](repeating: 0.1, count: 1600)
-        for _ in 0..<39 { #expect(p.append(block) == nil) }
-        #expect(p.append(block)?.count == 64000)
+        for _ in 0..<39 { #expect(p.append(block, speech: true) == nil) }
+        #expect(p.append(block, speech: true)?.count == 64000)
     }
 
-    @Test func testShortClipsAreLongEnoughToRecognize() {
-        let word = [Float](repeating: 0.2, count: 9440)
-        let clip = Phrases.padded(word)
-        // WhisperKit skips clips of one second or less, and rescans leftovers longer than that.
-        #expect(clip.count > 16000 && clip.count < 32000)
-        #expect(Array(clip.prefix(word.count)) == word)
-        #expect(clip.dropFirst(word.count).allSatisfy { $0 == 0 })
-        #expect(Phrases.padded([Float](repeating: 0.2, count: 16000)).count > 16000)
+    @Test func loudMusicRejectedByDetectorNeverGeneratesCaptions() {
+        var phrases = Phrases()
+        for _ in 0..<250 {
+            #expect(phrases.append([Float](repeating: 0.9, count: 512), speech: false) == nil)
+            #expect(phrases.draft() == nil)
+        }
     }
 
-    @Test func testLongerClipsAreNotPadded() {
-        let line = [Float](repeating: 0.2, count: 33920)
-        #expect(Phrases.padded(line) == line)
+    @Test func quietVoiceSurvivesLowEnergy() {
+        var phrases = Phrases()
+        for _ in 0..<10 { _ = phrases.append([Float](repeating: 0.001, count: 512), speech: true) }
+        #expect(phrases.draft()?.count == 5120)
     }
 
     @Test func testLongLinesFromShortNoisesAreRejected() {
@@ -45,27 +44,25 @@ struct PhraseTests {
         }
     }
 
-    @Test func testDraftsContinueUntilTheLastSecondOfContinuousSpeech() {
+    @Test func testDraftsUseDetectorFrameCadence() {
         var p = Phrases()
-        let block = [Float](repeating: 0.1, count: 1600)
         var drafts = [Int]()
-        for _ in 0..<39 {
-            #expect(p.append(block) == nil)
-            if let draft = p.draft() { drafts.append(draft.count) }
+        for _ in 0..<124 {
+            #expect(p.append([Float](repeating: 0.1, count: 512), speech: true) == nil)
+            if let draft = p.draft() { drafts.append(draft.count / 16) }
         }
-        // None in the last stretch before the four-second limit: the finished line is about to replace it.
-        #expect(drafts == [6400, 22400, 44800])
+        #expect(drafts == [320, 896, 1472, 2048, 2624, 3200])
     }
 
     @Test func testNoDraftsInSilenceOrDuringAPause() {
         var p = Phrases()
         let quiet = [Float](repeating: 0, count: 1600)
         for _ in 0..<30 {
-            _ = p.append(quiet)
+            _ = p.append(quiet, speech: false)
             #expect(p.draft() == nil)
         }
-        for _ in 0..<13 { _ = p.append([Float](repeating: 0.1, count: 1600)) }
-        _ = p.append(quiet)
+        for _ in 0..<13 { _ = p.append([Float](repeating: 0.1, count: 1600), speech: true) }
+        _ = p.append(quiet, speech: false)
         #expect(p.draft() == nil)
     }
 
@@ -195,6 +192,8 @@ struct PhraseTests {
             #expect(Set(choices.map { $0.id }).count == choices.count)
             #expect(choices.allSatisfy { !$0.sample.isEmpty })
         }
+        #expect(!CaptionLanguage.spoken.contains { $0.id == "uk" })
+        #expect(CaptionLanguage.subtitles.contains { $0.id == "uk" })
         #expect(CaptionLanguage.sourceName("zh") == "Chinese")
         #expect(CaptionLanguage.sourceName("ko") == "Korean")
     }
@@ -208,10 +207,10 @@ struct PhraseTests {
         var clips = [[Float]]()
         for index in 0..<100 {
             let samples = converter.convert(index < 40 ? sound : silence)
-            if let clip = phrases.append(samples) { clips.append(clip) }
+            if let clip = phrases.append(samples, speech: index < 40) { clips.append(clip) }
         }
         #expect(clips.count == 1)
-        #expect((12000...12160).contains(clips.first?.count ?? 0))
+        #expect((9984...10144).contains(clips.first?.count ?? 0))
     }
 
     @Test func testResamplingAcrossUnevenBuffers() {

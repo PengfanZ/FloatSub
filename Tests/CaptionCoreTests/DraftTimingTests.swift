@@ -7,13 +7,13 @@ struct DraftTimingTests {
 
     @Test func retainedSilenceDoesNotAdvanceTheDraft() {
         var phrases = Phrases()
-        for _ in 0..<100 { _ = phrases.append(silence) }
-        for _ in 0..<39 {
-            _ = phrases.append(speech)
+        for _ in 0..<100 { _ = phrases.append(silence, speech: false) }
+        for _ in 0..<31 {
+            _ = phrases.append(speech, speech: true)
             #expect(phrases.draft() == nil)
         }
-        _ = phrases.append(speech)
-        #expect(phrases.draft()?.count == 2400 + 6400)
+        _ = phrases.append(speech, speech: true)
+        #expect(phrases.draft()?.count == 5632 + 5120)
         #expect(phrases.draft() == nil)
     }
 
@@ -33,31 +33,30 @@ struct DraftTimingTests {
         var phrases = Phrases()
         var drafts = [Int]()
         for tick in 1...400 {
-            // Silence covers the second deadline. Resume at 1.7 s, shifting
-            // the third draft to 3.1 s, inside the reserved final second.
-            let final = phrases.append((140..<170).contains(tick) ? silence : speech)
+            let paused = (88..<108).contains(tick)
+            let final = phrases.append(paused ? silence : speech, speech: !paused)
             if phrases.draft() != nil { drafts.append(tick) }
             if tick == 400 { #expect(final?.count == 64000) }
         }
-        #expect(drafts == [40, 170])
+        #expect(drafts == [32, 108, 166, 224, 282, 340])
     }
 
     @Test func pausesCannotTurnBriefNoiseIntoEarlyText() {
         var phrases = Phrases()
-        for block in [speech] + Array(repeating: silence, count: 30) + Array(repeating: speech, count: 10) {
-            _ = phrases.append(block)
+        for block in [speech] + Array(repeating: silence, count: 19) + Array(repeating: speech, count: 10) {
+            _ = phrases.append(block, speech: block == speech)
             #expect(phrases.draft() == nil)
         }
     }
 
     @Test func theNextPhraseGetsItsOwnDraftAndFinalAudioIsUnchanged() {
         var p = Phrases()
-        for _ in 0..<2 {
-            for _ in 0..<40 { _ = p.append(speech) }
-            #expect(p.draft()?.count == 6400)
-            for _ in 0..<34 { _ = p.append(silence) }
-            let final = p.append(silence)
-            #expect(final?.count == 6400 + 5600)
+        for lead in [0, 2560] {
+            for _ in 0..<40 { _ = p.append(speech, speech: true) }
+            #expect(p.draft()?.count == lead + 6400)
+            for _ in 0..<22 { _ = p.append(silence, speech: false) }
+            let final = p.append(silence, speech: false)
+            #expect(final?.count == lead + 6400 + 3680)
             #expect(p.draft() == nil)
         }
     }

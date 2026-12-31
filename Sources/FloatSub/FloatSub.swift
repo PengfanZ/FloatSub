@@ -90,39 +90,37 @@ final class Session: ObservableObject {
                 try await capture.start(on: display)
                 try Task.checkCancellation()
                 status = source.map { "Listening for \(shownName($0.id))…" } ?? "Detecting language…"
-                for try await _ in capture.feed.stream {
-                    while let clip = capture.next() {
-                        try Task.checkCancellation()
-                        let outdated: @Sendable () -> Bool = { !clip.finished && capture.hasFinishedLine }
-                        let line = try await models.recognize(clip.samples, source: source?.id)
-                        try Task.checkCancellation()
-                        // The finished line had no words, so any draft of it was only noise.
-                        if clip.finished && line.text.isEmpty && showingDraft {
-                            showingDraft = false
-                            update { $0.discard() }
-                        }
-                        guard clip.accepts(line.text), !outdated() else { continue }
-                        if source == nil && clip.finished {
-                            status = "Detected · \(shownName(line.language))"
-                        }
-                        let action = dialogue.action(for: line.text, source: line.language, target: target,
-                                                     finished: clip.finished, translateDrafts: translateDrafts)
-                        update { $0.hear(line.text, translating: action != .original) }
-                        let updatingDraft = showingDraft && translateDrafts
-                        showingDraft = !clip.finished
-                        if case .translate(let prompt) = action {
-                            for try await translation in models.translate(prompt, updatingDraft: updatingDraft, unless: outdated) {
-                                try Task.checkCancellation()
-                                guard !outdated() else { break }
-                                // A partial translation can invert a sentence before its last token.
-                                if translateDrafts || translation.complete {
-                                    update { $0.translate(translation.text, complete: translation.complete) }
-                                }
-                            }
-                            try Task.checkCancellation()
-                        }
-                        if clip.finished { update { $0.finish() } }
+                try await CaptionPipeline.run(recognize: { [models] in
+                    try await capture.recognizeNext(using: models, source: source?.id)
+                }) { line in
+                    let clip = line.clip
+                    let outdated = line.outdated
+                    // The finished line had no words, so any draft of it was only noise.
+                    if clip.finished && line.text.isEmpty && showingDraft {
+                        showingDraft = false
+                        update { $0.discard() }
                     }
+                    guard clip.accepts(line.text), !outdated() else { return }
+                    if source == nil && clip.finished {
+                        status = "Detected · \(shownName(line.language))"
+                    }
+                    let action = dialogue.action(for: line.text, source: line.language, target: target,
+                                                 finished: clip.finished, translateDrafts: translateDrafts)
+                    update { $0.hear(line.text, translating: action != .original) }
+                    let updatingDraft = showingDraft && translateDrafts
+                    showingDraft = !clip.finished
+                    if case .translate(let prompt) = action {
+                        for try await translation in models.translate(prompt, updatingDraft: updatingDraft, unless: outdated) {
+                            try Task.checkCancellation()
+                            guard !outdated() else { break }
+                            // A partial translation can invert a sentence before its last token.
+                            if translateDrafts || translation.complete {
+                                update { $0.translate(translation.text, complete: translation.complete) }
+                            }
+                        }
+                        try Task.checkCancellation()
+                    }
+                    if clip.finished { update { $0.finish() } }
                 }
             } catch {
                 if !Task.isCancelled {
@@ -264,7 +262,7 @@ struct Controls: View {
                     Text("Original").tag("original")
                     ForEach(CaptionLanguage.subtitles) { Text(shownName($0.id)).tag($0.id) }
                 }
-            }.pickerStyle(.menu).disabled(session.busy || session.preview)
+            }.onAppear { if spoken == nil { spokenCode = "auto" } }.pickerStyle(.menu).disabled(session.busy || session.preview)
             Text(session.status).fixedSize(horizontal: false, vertical: true)
             if let start = session.preparationStarted, !session.stopping {
                 HStack {
@@ -302,7 +300,7 @@ struct Controls: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
-                Text("Whisper Turbo  ·  Qwen3 4B").font(.caption).foregroundStyle(.secondary)
+                Text("Qwen3-ASR 0.6B  ·  Qwen3 4B").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }

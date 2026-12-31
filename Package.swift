@@ -1,5 +1,6 @@
 // swift-tools-version: 5.10
 import PackageDescription
+import Foundation
 
 #if os(Linux)
 let package = Package(name: "FloatSub", targets: [
@@ -7,19 +8,20 @@ let package = Package(name: "FloatSub", targets: [
     .testTarget(name: "CaptionCoreTests", dependencies: ["CaptionCore"])
 ])
 #else
+let mlx = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Vendor/MLX/mlx").path
 let package = Package(
     name: "FloatSub",
     platforms: [.macOS(.v14)],
-    dependencies: [
-        .package(url: "https://github.com/argmaxinc/WhisperKit.git", exact: "0.14.0")
-    ],
     targets: [
         .binaryTarget(name: "llama", path: "Vendor/llama.xcframework"),
         .target(name: "CaptionCore"),
+        .target(name: "QwenASR", cxxSettings: [.unsafeFlags(["-I", mlx + "/include"])],
+                linkerSettings: [.unsafeFlags(["-L", mlx + "/lib"]), .linkedLibrary("mlx")]),
         .executableTarget(name: "FloatSub", dependencies: [
-            "CaptionCore", "llama", .product(name: "WhisperKit", package: "WhisperKit")
+            "CaptionCore", "llama", "QwenASR"
         ], linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .testTarget(name: "CaptionCoreTests", dependencies: ["CaptionCore"])
-    ]
+    ],
+    cxxLanguageStandard: .cxx20
 )
 #endif

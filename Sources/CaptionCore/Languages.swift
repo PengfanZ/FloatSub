@@ -36,7 +36,7 @@ public struct CaptionLanguage: Identifiable, Sendable {
         .init("uk", "Ukrainian", "Завтра я їду до Токіо.")
     ]
 
-    public static let spoken = [japanese, english, chinese] + others
+    public static let spoken = [japanese, english, chinese] + others.filter { $0.id != "uk" }
     public static let subtitles = [simplified, traditional, english, japanese] + others
 
     public static func sourceName(_ code: String) -> String {

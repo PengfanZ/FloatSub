@@ -7,10 +7,44 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Signals new audio. The clips wait in the queue, where a finished line replaces its draft.
     let feed = AsyncThrowingStream<Void, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private let queue = OSAllocatedUnfairLock(initialState: ClipQueue())
-    var hasFinishedLine: Bool { queue.withLock { $0.hasFinished } }
+    struct Recognition: Sendable {
+        let clip: Clip
+        let text: String
+        let language: String
+        let outdated: @Sendable () -> Bool
+    }
+
+    /// Only one reader consumes the feed. Take the draft and its generation
+    /// under the same lock so even a final arriving during recognition wins.
+    func recognizeNext(using models: Models, source: String?) async throws -> Recognition? {
+        var iterator = feed.stream.makeAsyncIterator()
+        while !Task.isCancelled {
+            let (clip, generation) = queue.withLock { ($0.next(), $0.finishedCount) }
+            guard let clip else {
+                guard try await iterator.next() != nil else { return nil }
+                continue
+            }
+            let line = try await models.recognize(clip.samples, source: source)
+            if !clip.finished && clip.accepts(line.text) {
+                queue.withLock { $0.recognizedDraft(for: generation) }
+            }
+            return Recognition(clip: clip, text: line.text, language: line.language) { [queue] in
+                !clip.finished && queue.withLock { $0.finishedCount != generation }
+            }
+        }
+        return nil
+    }
+
     private var stream: SCStream?
     private var resampler = SpeechResampler()
     private var phrases = Phrases()
+    private var detector: SpeechDetector?
+
+    func prepareDetector(in folder: URL? = nil) throws {
+        guard let folder = folder ?? Bundle.main.url(forResource: "silero", withExtension: "mlmodelc")
+        else { throw CocoaError(.fileNoSuchFile) }
+        detector = try SpeechDetector(folder: folder)
+    }
 
     static func requestDisplay() async throws -> SCDisplay {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -19,6 +53,7 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func start(on display: SCDisplay) async throws {
+        try prepareDetector()
         let config = SCStreamConfiguration()
         config.width = 2
         config.height = 2
@@ -64,10 +99,21 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
         receive(resampler.convert(floats))
     }
 
-    private func receive(_ mono: [Float]) {
-        if let line = phrases.append(mono) {
+    func receive(_ mono: [Float]) {
+        do {
+            guard let detector else { throw CocoaError(.fileNoSuchFile) }
+            try detector.process(mono) { frame, speech in
+                enqueue(frame, speech: speech)
+            }
+        } catch {
+            feed.continuation.finish(throwing: error)
+        }
+    }
+
+    private func enqueue(_ frame: [Float], speech: Bool) {
+        if let line = phrases.append(frame, speech: speech) {
             queue.withLock { $0.finish(line) }
-        } else if let draft = phrases.draft() {
+        } else if let draft = phrases.draft(hasRecognizedText: queue.withLock { $0.hasRecognizedText }) {
             queue.withLock { $0.update(draft) }
         } else {
             return

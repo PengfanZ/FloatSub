@@ -6,14 +6,14 @@ public struct Phrases {
     private var voiced = 0
     private var quiet = 0
     private var leadingSilence = 0
-    private var nextDraft = 6400
+    private var lastDraft = 0
 
     public init() {}
 
-    public mutating func append(_ block: [Float]) -> [Float]? {
+    public mutating func append(_ block: [Float], speech: Bool) -> [Float]? {
         guard !block.isEmpty else { return nil }
         samples += block
-        if block.reduce(Float.zero, { $0 + $1 * $1 }) > 0.000016 * Float(block.count) {
+        if speech {
             if voiced == 0 { leadingSilence = samples.count - block.count }
             voiced += block.count
             quiet = 0
@@ -21,32 +21,36 @@ public struct Phrases {
             quiet += block.count
         }
         if voiced == 0 {
-            if samples.count > 2400 { samples.removeFirst(samples.count - 2400) }
+            // Retain 352 ms before detection so quiet consonants survive VAD onset.
+            if samples.count > 5632 { samples.removeFirst(samples.count - 5632) }
             return nil
         }
-        guard quiet >= 5600 || samples.count >= 64000 else { return nil }
-        defer { self = Phrases() }
-        return voiced >= 2400 ? samples : nil
+        guard quiet >= 3584 || samples.count >= 64000 else { return nil }
+        let completed = voiced >= 2400 ? samples : nil
+        // The end of a pause may already include the next speaker's onset.
+        // Never carry voiced audio across the continuous speech limit.
+        let lead = Array(samples.suffix(min(quiet, 2560)))
+        self = Phrases()
+        samples = lead
+        return completed
     }
 
-    /// Start the first draft 400 ms after speech begins, excluding retained silence.
-    /// Refresh at 1.4 and 2.8 seconds when background audio prevents a pause.
-    /// Reserve the last second before the four-second limit for the finished line.
-    public mutating func draft() -> [Float]? {
-        guard quiet == 0, voiced >= 3840, samples.count <= 48000 else { return nil }
+    /// First draft after 320 ms of speech onset, then every 576 ms.
+    /// Retry after 448 ms on a blank line. Reserve the last 416 ms for the final.
+    public mutating func draft(hasRecognizedText: @autoclosure () -> Bool = true) -> [Float]? {
+        guard quiet == 0, voiced >= 3840, samples.count <= 57344 else { return nil }
         let elapsed = samples.count - leadingSilence
-        guard elapsed >= nextDraft else { return nil }
-        nextDraft = elapsed + (nextDraft == 6400 ? 16000 : 22400)
+        if lastDraft == 0 {
+            guard elapsed >= 5120 else { return nil }
+        } else {
+            let delta = elapsed - lastDraft
+            guard delta >= 9216 || (delta >= 7168 && !hasRecognizedText()) else { return nil }
+        }
+        lastDraft = elapsed
         return samples
     }
 
-    /// WhisperKit skips clips of one second or less, so extend short lines with silence to 1.1 seconds.
-    public static func padded(_ clip: [Float]) -> [Float] {
-        clip + [Float](repeating: 0, count: max(0, 17600 - clip.count))
-    }
-
-    /// Whisper can invent a whole sentence from a click or beep. A clip of one second or less
-    /// holds about half a second of speech, too little for more than a dozen letters.
+    /// Reject implausibly long transcriptions of brief sounds.
     public static func isPlausible(_ line: String, for clip: [Float]) -> Bool {
         clip.count > 16000 || line.filter(\.isLetter).count <= 12
     }
@@ -72,6 +76,14 @@ public struct ClipQueue: Sendable {
     private var draft: (samples: [Float], queued: ContinuousClock.Instant)?
 
     public init() {}
+    /// A final invalidates its draft even after it leaves the queue.
+    public private(set) var finishedCount = 0
+    public private(set) var hasRecognizedText = false
+
+    public mutating func recognizedDraft(for generation: Int) {
+        if generation == finishedCount { hasRecognizedText = true }
+    }
+
     public var hasFinished: Bool { !lines.isEmpty }
 
     public mutating func update(_ samples: [Float], now: ContinuousClock.Instant = .now) {
@@ -79,6 +91,8 @@ public struct ClipQueue: Sendable {
     }
 
     public mutating func finish(_ samples: [Float]) {
+        finishedCount += 1
+        hasRecognizedText = false
         draft = nil
         lines = (lines + [samples]).suffix(2)
     }
@@ -175,8 +189,11 @@ public struct Dialogue {
         let language = target.name
         let spoken = CaptionLanguage.sourceName(source)
         let current = String(line.prefix(160)).replacingOccurrences(of: "<|", with: "＜|")
-        // Avoid empty labels that can make the model omit details from standalone lines.
-        let input = previous.isEmpty ? current : "Context: \(previous.joined(separator: " / "))\nCurrent: \(current)"
+        // Separate history from the line to translate. Otherwise Qwen can
+        // translate prior dialogue again instead of the current subtitle.
+        let history = previous.joined(separator: " / ")
+        let input = history.isEmpty ? current :
+            "Context (do not translate): \(history)\n\nTranslate only this subtitle into \(language):\n\(current)"
         defer { previous = Array((previous + [current]).suffix(2)) }
         return """
         <|im_start|>system

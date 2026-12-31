@@ -35,7 +35,9 @@ if [[ "$mode" == --submit ]]; then
     timestamp=--timestamp
 fi
 
-for item in "$app/Contents/Frameworks/llama.framework" "$app"; do
+items=("$app/Contents/Frameworks/llama.framework")
+if [[ -f "$app/Contents/Frameworks/libmlx.dylib" ]]; then items+=("$app/Contents/Frameworks/libmlx.dylib"); fi
+for item in "${items[@]}" "$app"; do
     codesign --force --sign "$identity" --options runtime "$timestamp" "$item"
     codesign --verify --strict --all-architectures "$item"
 done

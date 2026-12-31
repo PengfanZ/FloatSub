@@ -30,8 +30,8 @@
 "Stopping…" = "正在停止…";
 "Loading saved models…" = "正在載入已儲存的模型…";
 "Models ready" = "模型已就緒";
-"Downloading Whisper Turbo…" = "正在下載 Whisper Turbo…";
-"Loading Whisper · first run may take minutes" = "正在載入 Whisper · 首次執行可能需要幾分鐘";
+"Downloading Qwen3-ASR · 711 MB…" = "正在下載 Qwen3-ASR · 711 MB…";
+"Loading Qwen3-ASR…" = "正在載入 Qwen3-ASR…";
 "Downloading Qwen3 · 2.5 GB…" = "正在下載 Qwen3 · 2.5 GB…";
 "Verifying Qwen3…" = "正在驗證 Qwen3…";
 "Loading Qwen3…" = "正在載入 Qwen3…";
@@ -43,7 +43,7 @@
 "Expected mono 48 kHz floating-point audio." = "不支援此系統音訊格式（需要 48 kHz 單聲道浮點音訊）。";
 "Qwen download failed. Check the connection and retry." = "Qwen 下載失敗。請檢查網路連線後重試。";
 "Incomplete or changed Qwen model. Retry the download." = "Qwen 模型不完整或已變更。請重新下載。";
-"Whisper unavailable." = "Whisper 無法使用。";
+"Qwen3-ASR unavailable." = "Qwen3-ASR 無法使用。";
 "Qwen unavailable." = "Qwen 無法使用。";
 "Cannot load Qwen3." = "無法載入 Qwen3。";
 "Cannot allocate translation memory." = "無法配置翻譯所需的記憶體。";
