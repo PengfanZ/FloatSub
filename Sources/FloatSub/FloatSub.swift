@@ -1,4 +1,5 @@
 import SwiftUI
+import ScreenCaptureKit
 import CaptionCore
 
 @main
@@ -14,6 +15,8 @@ struct FloatSubApp: App {
 @MainActor
 final class Session: ObservableObject {
     @Published var status = "Ready · Japanese audio"
+    @Published var needsPermission = false
+    @Published var preparationStarted: Date?
     @Published var busy = false
     @Published var stopping = false
     @Published var source = ""
@@ -23,23 +26,41 @@ final class Session: ObservableObject {
     private var runner: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var panel: NSPanel?
+    var overlayVisible: Bool { panel?.isVisible == true }
+    var overlayPassesClicks: Bool { panel?.ignoresMouseEvents == true }
+
+    init() {
+        let args = CommandLine.arguments
+        if args.count == 3 && args[1] == "--check-file" {
+            Task { await runCheck(file: URL(fileURLWithPath: args[2])) }
+        } else if args.count == 2 && args[1] == "--check-capture" {
+            Task { await runCheck(file: nil) }
+        }
+    }
 
     func start(english: Bool) {
         guard !busy else { return }
         hide()
         busy = true
-        status = "Preparing models…"
+        needsPermission = false
+        status = "Requesting system audio access…"
         runner = Task {
             let capture = Audio()
             var dialogue = Dialogue()
             var failure: String?
             do {
+                let display = try await Audio.requestDisplay()
+                try Task.checkCancellation()
+                preparationStarted = Date()
+                status = "Preparing models…"
                 try await models.prepare { [weak self] text in
                     await self?.setStatus(text)
                 }
                 try Task.checkCancellation()
-                status = "Requesting system audio…"
-                try await capture.start()
+                preparationStarted = nil
+                status = "Starting system audio…"
+                try await capture.start(on: display)
+                try Task.checkCancellation()
                 status = "Listening for Japanese…"
                 for try await clip in capture.feed.stream {
                     try Task.checkCancellation()
@@ -51,8 +72,16 @@ final class Session: ObservableObject {
                     if !output.isEmpty { show(line, output) }
                 }
             } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
+                if !Task.isCancelled {
+                    if (error as? SCStreamError)?.code == .userDeclined {
+                        needsPermission = true
+                        failure = "Allow FloatSub in Screen & System Audio Recording, then quit and reopen FloatSub."
+                    } else {
+                        failure = error.localizedDescription
+                    }
+                }
             }
+            preparationStarted = nil
             await capture.stop()
             hide()
             busy = false
@@ -157,6 +186,16 @@ struct Controls: View {
                 Text("English").tag(true)
             }.pickerStyle(.segmented).disabled(session.busy || session.preview)
             Text(session.status).fixedSize(horizontal: false, vertical: true)
+            if let start = session.preparationStarted, !session.stopping {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Preparing models")
+                    Text(start, style: .timer).monospacedDigit()
+                }.font(.caption).foregroundStyle(.secondary)
+            }
+            if session.needsPermission {
+                Link("Open Privacy Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            }
             Button {
                 if session.busy { session.stop() } else { session.start(english: english) }
             } label: {

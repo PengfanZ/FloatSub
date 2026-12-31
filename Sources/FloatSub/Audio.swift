@@ -8,9 +8,13 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
     private var resampler = SpeechResampler()
     private var phrases = Phrases()
 
-    func start() async throws {
+    static func requestDisplay() async throws -> SCDisplay {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let display = content.displays.first else { throw Failure("No display available.") }
+        return display
+    }
+
+    func start(on display: SCDisplay) async throws {
         let config = SCStreamConfiguration()
         config.width = 2
         config.height = 2
