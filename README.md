@@ -1,5 +1,7 @@
 # FloatSub
 
+**[Website](https://pengfanz.github.io/FloatSub/)** | **[Source](https://github.com/PengfanZ/FloatSub)**
+
 A macOS menu bar app for floating multilingual subtitles from system audio. Recognition and translation run on your Mac. No API key, microphone, Python service or separate model server is needed.
 
 ## Build on Apple silicon
