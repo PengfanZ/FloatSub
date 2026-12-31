@@ -9,6 +9,6 @@
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSAudioCaptureUsageDescription</key><string>Translate Japanese dialogue from system audio into floating subtitles.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Translate dialogue from system audio into floating subtitles.</string>
 </dict>
 </plist>

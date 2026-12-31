@@ -20,7 +20,7 @@ actor Models {
             .allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    func prepare(status: @Sendable (String) async -> Void) async throws {
+    func prepare(translation: Bool = true, status: @Sendable (String) async -> Void) async throws {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         if whisper == nil {
             let marker = base.appending(path: "whisper-path")
@@ -37,7 +37,7 @@ actor Models {
             let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: base,
                                           verbose: false, load: true, download: false)
             let qwen = base.appending(path: filename)
-            if translator == nil && FileManager.default.fileExists(atPath: qwen.path) {
+            if translation && translator == nil && FileManager.default.fileExists(atPath: qwen.path) {
                 // Native Qwen setup can overlap Core ML loading when both files are local.
                 async let recognition = WhisperKit(config)
                 translator = try Translator(qwen)
@@ -48,7 +48,7 @@ actor Models {
             try folder.path.write(to: marker, atomically: true, encoding: .utf8)
         }
         try Task.checkCancellation()
-        if translator == nil {
+        if translation && translator == nil {
             let file = base.appending(path: filename)
             if !FileManager.default.fileExists(atPath: file.path) {
                 await status("Downloading Qwen3 · 2.5 GB…")
@@ -76,13 +76,14 @@ actor Models {
         }
     }
 
-    func recognize(_ clip: [Float]) async throws -> String {
+    func recognize(_ clip: [Float], source: String?) async throws -> (text: String, language: String) {
         guard let whisper else { throw Failure("Whisper unavailable.") }
-        let options = DecodingOptions(language: "ja", temperatureFallbackCount: 0,
-                                      sampleLength: 96, skipSpecialTokens: true)
+        let options = DecodingOptions(language: source, temperatureFallbackCount: 0,
+                                      sampleLength: 96, detectLanguage: source == nil, skipSpecialTokens: true)
         let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: clip, decodeOptions: options)
-        return results.flatMap(\.segments).filter { $0.noSpeechProb < 0.65 }
+        let line = results.flatMap(\.segments).filter { $0.noSpeechProb < 0.65 }
             .map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        return (line, source ?? results.first?.language ?? "und")
     }
 
     func translate(_ prompt: String) throws -> String {

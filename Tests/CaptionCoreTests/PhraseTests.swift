@@ -20,15 +20,37 @@ struct PhraseTests {
         #expect(p.append(block)?.count == 64000)
     }
 
-    @Test func testContext() {
+    @Test func testContext() throws {
         var d = Dialogue()
-        #expect(d.prompt(for: "猫", english: false).contains("简体中文"))
-        _ = d.prompt(for: "犬", english: false)
-        _ = d.prompt(for: "鳥", english: false)
-        let prompt = d.prompt(for: "魚", english: true)
+        #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)
+        _ = d.prompt(for: "犬", source: "ja", target: .simplified)
+        _ = d.prompt(for: "鳥", source: "ja", target: .simplified)
+        let result = d.prompt(for: "魚", source: "ja", target: .english)
+        let prompt = try #require(result)
         #expect(!prompt.contains("猫"))
         #expect(prompt.contains("犬 / 鳥"))
         #expect(prompt.contains("English"))
+    }
+
+    @Test func testLanguageChangesAndOriginalCaptions() throws {
+        var d = Dialogue()
+        _ = d.prompt(for: "Good morning", source: "en", target: .japanese)
+        let result = d.prompt(for: "Hola", source: "es", target: .traditional)
+        let prompt = try #require(result)
+        #expect(prompt.contains("Spanish"))
+        #expect(prompt.contains("Traditional Chinese"))
+        #expect(!prompt.contains("Good morning"))
+        #expect(d.prompt(for: "Bonjour", source: "fr", target: nil) == nil)
+        #expect(d.prompt(for: "Hello", source: "en", target: .english) == nil)
+    }
+
+    @Test func testLanguageChoices() {
+        for choices in [CaptionLanguage.spoken, CaptionLanguage.subtitles] {
+            #expect(Set(choices.map { $0.id }).count == choices.count)
+            #expect(choices.allSatisfy { !$0.sample.isEmpty })
+        }
+        #expect(CaptionLanguage.sourceName("zh") == "Chinese")
+        #expect(CaptionLanguage.sourceName("ko") == "Korean")
     }
 
     @Test func testSystemAudioPhrase() {

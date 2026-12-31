@@ -14,7 +14,7 @@ struct FloatSubApp: App {
 
 @MainActor
 final class Session: ObservableObject {
-    @Published var status = "Ready · Japanese audio"
+    @Published var status = "Ready"
     @Published var needsPermission = false
     @Published var preparationStarted: Date?
     @Published var busy = false
@@ -32,7 +32,9 @@ final class Session: ObservableObject {
 
     init() {
         let args = CommandLine.arguments
-        if args.count == 3 && args[1] == "--check-file" {
+        if args.count == 5 && args[1] == "--check-file" {
+            Task { await runCheck(file: URL(fileURLWithPath: args[2]), input: args[3], outputs: [args[4]]) }
+        } else if args.count == 3 && args[1] == "--check-file" {
             Task { await runCheck(file: URL(fileURLWithPath: args[2])) }
         } else if args.count == 2 && args[1] == "--check-capture" {
             Task { await runCheck(file: nil) }
@@ -46,7 +48,7 @@ final class Session: ObservableObject {
                 }
                 do {
                     try await models.prepare { _ in }
-                    if !busy { status = "Models ready · Japanese audio" }
+                    if !busy { status = "Models ready" }
                 } catch {
                     if !busy { status = "Couldn’t preload models. Press Start to retry." }
                 }
@@ -55,7 +57,7 @@ final class Session: ObservableObject {
         }
     }
 
-    func start(english: Bool) {
+    func start(source: CaptionLanguage?, target: CaptionLanguage?) {
         guard !busy else { return }
         hide()
         busy = true
@@ -72,7 +74,7 @@ final class Session: ObservableObject {
                 status = "Preparing models…"
                 await preload?.value
                 try Task.checkCancellation()
-                try await models.prepare { [weak self] text in
+                try await models.prepare(translation: target != nil && target?.id != source?.id) { [weak self] text in
                     await self?.setStatus(text)
                 }
                 try Task.checkCancellation()
@@ -80,15 +82,20 @@ final class Session: ObservableObject {
                 status = "Starting system audio…"
                 try await capture.start(on: display)
                 try Task.checkCancellation()
-                status = "Listening for Japanese…"
+                status = source.map { "Listening for \($0.name)…" } ?? "Detecting language…"
                 for try await clip in capture.feed.stream {
                     try Task.checkCancellation()
-                    let line = try await models.recognize(clip)
-                    guard !line.isEmpty else { continue }
+                    let line = try await models.recognize(clip, source: source?.id)
                     try Task.checkCancellation()
-                    let output = try await models.translate(dialogue.prompt(for: line, english: english))
-                    try Task.checkCancellation()
-                    if !output.isEmpty { show(line, output) }
+                    guard !line.text.isEmpty else { continue }
+                    if source == nil { status = "Detected · \(CaptionLanguage.sourceName(line.language))" }
+                    if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
+                        let output = try await models.translate(prompt)
+                        try Task.checkCancellation()
+                        if !output.isEmpty { show(line.text, output) }
+                    } else {
+                        show("", line.text)
+                    }
                 }
             } catch {
                 if !Task.isCancelled {
@@ -106,7 +113,7 @@ final class Session: ObservableObject {
             busy = false
             stopping = false
             runner = nil
-            status = failure ?? "Ready · Japanese audio"
+            status = failure ?? "Ready"
         }
     }
 
@@ -169,7 +176,7 @@ struct Caption: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            if bilingual {
+            if bilingual && !session.source.isEmpty {
                 Text(session.source).font(.system(size: size * 0.66)).foregroundStyle(.white.opacity(0.82)).lineLimit(2)
             }
             Text(session.translation).font(.system(size: size, weight: .semibold)).lineLimit(3)
@@ -188,7 +195,10 @@ struct Caption: View {
 struct Controls: View {
     @ObservedObject var session: Session
     @AppStorage("preloadModels") var preloadModels = false
-    @AppStorage("english") var english = false
+    @AppStorage("spokenLanguage") var spokenCode = "ja"
+    @AppStorage("subtitleLanguage") var subtitleCode = UserDefaults.standard.bool(forKey: "english") ? "en" : "zh-Hans"
+    private var spoken: CaptionLanguage? { CaptionLanguage.spoken.first { $0.id == spokenCode } }
+    private var target: CaptionLanguage? { CaptionLanguage.subtitles.first { $0.id == subtitleCode } }
     @AppStorage("bilingual") var bilingual = true
     @AppStorage("size") var size = 32.0
     @AppStorage("opacity") var opacity = 0.76
@@ -199,12 +209,18 @@ struct Controls: View {
                 Image(systemName: "captions.bubble.fill").foregroundStyle(.teal)
                 Text("FloatSub").font(.title2.bold())
                 Spacer()
-                Text("日本語").foregroundStyle(.secondary)
+                Text("On device").foregroundStyle(.secondary)
             }
-            Picker("Translate to", selection: $english) {
-                Text("简体中文").tag(false)
-                Text("English").tag(true)
-            }.pickerStyle(.segmented).disabled(session.busy || session.preview)
+            Group {
+                Picker("Audio", selection: $spokenCode) {
+                    Text("Auto-detect").tag("auto")
+                    ForEach(CaptionLanguage.spoken) { Text($0.name).tag($0.id) }
+                }
+                Picker("Subtitles", selection: $subtitleCode) {
+                    Text("Original").tag("original")
+                    ForEach(CaptionLanguage.subtitles) { Text($0.name).tag($0.id) }
+                }
+            }.pickerStyle(.menu).disabled(session.busy || session.preview)
             Text(session.status).fixedSize(horizontal: false, vertical: true)
             if let start = session.preparationStarted, !session.stopping {
                 HStack {
@@ -217,24 +233,25 @@ struct Controls: View {
                 Link("Open Privacy Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
             }
             Button {
-                if session.busy { session.stop() } else { session.start(english: english) }
+                if session.busy { session.stop() } else { session.start(source: spoken, target: target) }
             } label: {
-                Text(session.busy ? "Stop" : "Start translating").frame(maxWidth: .infinity)
+                Text(session.busy ? "Stop" : "Start captions").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.stopping)
             Divider()
             Toggle("Load saved models at launch", isOn: $preloadModels)
                 .help("Uses several GB of memory. Audio capture waits for Start.")
-            Toggle("Show Japanese above translation", isOn: $bilingual)
+            Toggle("Show original above translation", isOn: $bilingual)
             Slider(value: $size, in: 18...46, step: 1) { Text("Text size") }
             Slider(value: $opacity, in: 0...1) { Text("Background") }
             Button(session.preview ? "Finish positioning" : "Preview and position") {
                 if session.preview { session.hide() }
                 else {
-                    session.show("ずっと君が帰ってくるのを待っていた。",
-                                 english ? "I’ve been waiting for you to come back." : "我一直在等你回来。", sample: true)
+                    let sample = spoken ?? (target?.id == "ja" ? .english : .japanese)
+                    let output = target?.sample ?? sample.sample
+                    session.show(output == sample.sample ? "" : sample.sample, output, sample: true)
                 }
             }.disabled(session.busy)
-            Text(session.preview ? "Drag the preview to move it." : "First start downloads both models. Live captions let clicks through.")
+            Text(session.preview ? "Drag the preview to move it." : "Choose a specific audio language for short phrases. Live captions let clicks through.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -242,6 +259,6 @@ struct Controls: View {
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
-        }.padding(18).frame(width: 332)
+        }.padding(18).frame(width: 360)
     }
 }

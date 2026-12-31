@@ -1,6 +1,6 @@
 # FloatSub
 
-A macOS menu bar prototype for watching Japanese videos with floating Simplified Chinese or English subtitles. Recognition and translation run on your Mac. No API key, microphone, Python service or separate model server is needed.
+A macOS menu bar app for floating multilingual subtitles from system audio. Recognition and translation run on your Mac. No API key, microphone, Python service or separate model server is needed.
 
 ## Build on Apple silicon
 
@@ -15,10 +15,16 @@ The first build needs internet access for Swift packages and the pinned llama.cp
 
 ## First use
 
-1. Click the captions bubble. Choose **简体中文** (default) or **English**. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**. Adjust text size, background opacity and the Japanese line as desired.
-2. Click **Start translating** while online. Allow capture when macOS prompts you. If necessary, enable FloatSub under System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app. A new ad-hoc build may require permission again.
+1. Click the captions bubble. Choose **Audio** and **Subtitles** independently. The default is Japanese to Simplified Chinese. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**. Adjust text size, background opacity and the original line as desired.
+2. Click **Start captions** while online. Allow capture when macOS prompts you. If necessary, enable FloatSub under System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen the app. A new ad-hoc build may require permission again.
 3. Reserve several GB for the first model download and Core ML compilation. The first Core ML setup can take over 10 minutes on an M1 Pro. Reopen the menu to see elapsed time. Models and the tokenizer stay in `~/Library/Application Support/FloatSub`. Capture starts after model loading.
-4. Play Japanese dialogue. Live captions pass clicks through to the player. Click **Stop** before switching languages. Quit to release model memory.
+4. Play speech in the selected language. Live captions pass clicks through to the player. Click **Stop** before switching languages. Quit to release model memory.
+
+### Languages
+
+**Audio** offers Auto-detect and 20 manual choices. Auto-detect runs for each phrase. Choose a fixed language when short lines, music or accents confuse detection. **Subtitles** offers Original plus 21 choices. Select Original to transcribe without translation. Selecting the same language on both sides also displays the transcript once. The original line can be hidden for translations.
+
+Available languages include Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish, Turkish and Ukrainian. Chinese output has separate Simplified and Traditional options. All pairs share the same local models. Accuracy varies by language and recording.
 
 ### Faster startup
 
@@ -30,7 +36,7 @@ After setup, quit and relaunch with Wi-Fi off to check offline operation. If a d
 
 ## Privacy and limitations
 
-ScreenCaptureKit captures the system mix, including other apps and calls. Start only when you want to caption that audio. FloatSub subscribes to audio buffers only and does not save recordings or transcript files. It downloads model files from Hugging Face and runs inference locally. The last two Japanese lines provide context until you stop.
+ScreenCaptureKit captures the system mix, including other apps and calls. Start only when you want to caption that audio. FloatSub subscribes to audio buffers only and does not save recordings or transcript files. It downloads model files from Hugging Face and runs inference locally. The last two source lines provide context. Changing the detected language or stopping clears that context.
 
 The app waits for a short pause or four seconds of speech, then transcribes and translates each phrase. It keeps at most two pending clips so it may skip lines on a busy Mac. Background music can trigger incorrect captions. DRM, exclusive full screen and some Spaces may prevent capture or display. Try windowed video first. Latency and translation quality depend on the hardware and audio source.
 
@@ -45,7 +51,7 @@ The project license covers the FloatSub source. Dependencies and model weights r
 
 ## Local checks on macOS
 
-Quit FloatSub first. To check both languages without capturing system audio, generate a short Japanese sample and run the app from the repository root.
+Quit FloatSub first. To check Japanese to Simplified Chinese and English without capturing system audio, generate a short Japanese sample and run the app from the repository root.
 
 ```sh
 mkdir -p .build/checks
@@ -54,6 +60,8 @@ afconvert -f WAVE -d LEI16@16000 .build/checks/sample.aiff .build/checks/sample.
 app=dist/FloatSub.app/Contents/MacOS/FloatSub
 "$app" --check-file .build/checks/sample.wav
 ```
+
+For a different pair, append the audio and subtitle codes. For example, use `"$app" --check-file .build/checks/sample.wav auto fr` for automatic detection and French subtitles. Use `original` for transcription only. See [language codes](Sources/CaptionCore/Languages.swift) for choices including `zh` for Chinese audio and `zh-Hans` or `zh-Hant` for subtitles.
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 

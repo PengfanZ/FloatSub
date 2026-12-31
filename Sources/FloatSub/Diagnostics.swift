@@ -3,10 +3,14 @@ import CaptionCore
 
 extension Session {
     /// Only explicit command-line checks exit the app. Never log live dialogue.
-    func runCheck(file: URL?) async {
+    func runCheck(file: URL?, input: String = "ja", outputs: [String] = ["zh-Hans", "en"]) async {
         busy = true
         stopping = true
         do {
+            guard input == "auto" || CaptionLanguage.spoken.contains(where: { $0.id == input }),
+                  outputs.allSatisfy({ code in code == "original" || CaptionLanguage.subtitles.contains { $0.id == code } })
+            else { throw Failure("Unknown audio or subtitle language.") }
+            let translate = outputs.contains { $0 != "original" && $0 != input }
             let clip: [Float]
             if let file {
                 clip = try readClip(file)
@@ -15,32 +19,37 @@ extension Session {
             }
             let engine = models
             let start = ContinuousClock.now
-            try await engine.prepare { print($0) }
+            try await engine.prepare(translation: translate) { print($0) }
             print("Models ready after", start.duration(to: .now))
             if await engine.hasCachedFiles() {
                 let restart = ContinuousClock.now
-                try await engine.prepare { _ in }
+                try await engine.prepare(translation: translate) { _ in }
                 print("Reusing loaded models took", restart.duration(to: .now))
             }
             let recognitionStart = ContinuousClock.now
-            let line = try await engine.recognize(clip)
+            let line = try await engine.recognize(clip, source: input == "auto" ? nil : input)
             print("Whisper took", recognitionStart.duration(to: .now))
-            guard !line.isEmpty else { throw Failure("No speech recognized.") }
-            if file != nil { print("JA", line) }
-            for english in [false, true] {
+            guard !line.text.isEmpty else { throw Failure("No speech recognized.") }
+            if file != nil { print(line.language, line.text) }
+            for code in outputs {
+                let target = CaptionLanguage.subtitles.first { $0.id == code }
                 var dialogue = Dialogue()
                 let translationStart = ContinuousClock.now
-                let text = try await engine.translate(dialogue.prompt(for: line, english: english))
-                print(english ? "English took" : "Chinese took", translationStart.duration(to: .now))
-                guard !text.isEmpty else { throw Failure("Empty translation.") }
-                if file != nil { print(english ? "EN" : "ZH", text) }
-                show(line, text)
+                if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
+                    let text = try await engine.translate(prompt)
+                    print(code, "took", translationStart.duration(to: .now))
+                    guard !text.isEmpty else { throw Failure("Empty translation.") }
+                    if file != nil { print(code, text) }
+                    show(line.text, text)
+                } else {
+                    show("", line.text)
+                }
                 try await Task.sleep(for: .seconds(2))
                 guard overlayVisible && overlayPassesClicks else { throw Failure("Overlay unavailable or blocking clicks.") }
             }
             try await Task.sleep(for: .seconds(4))
             guard !overlayVisible else { throw Failure("Overlay did not expire.") }
-            print("Recognition, both translations and overlay passed.")
+            print("Caption and overlay checks passed.")
             exit(0)
         } catch {
             print(error.localizedDescription)
