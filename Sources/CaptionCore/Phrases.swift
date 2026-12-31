@@ -95,6 +95,7 @@ public struct Captions: Equatable, Sendable {
     public private(set) var source = ""
     public private(set) var translation = ""
     private var finished = false
+    private var pendingSource: String?
 
     public init(source: String = "", translation: String = "") {
         self.source = source
@@ -111,9 +112,14 @@ public struct Captions: Equatable, Sendable {
             translation = ""
             finished = false
         }
+        pendingSource = nil
         if translating {
-            if source != line { translation = "" }
-            source = line
+            // Keep the visible pair together until a revision has readable text.
+            if source != line && !translation.isEmpty {
+                pendingSource = line
+            } else {
+                source = line
+            }
         } else {
             source = ""
             translation = line
@@ -123,13 +129,27 @@ public struct Captions: Equatable, Sendable {
     /// While a new translation is being written, keeps the older one until the new one is longer,
     /// so the text grows instead of starting over.
     public mutating func translate(_ text: String, complete: Bool) {
-        if (complete && !text.isEmpty) || text.count > translation.count { translation = text }
+        guard (complete && !text.isEmpty) || text.count > translation.count else { return }
+        if let pendingSource {
+            source = pendingSource
+            self.pendingSource = nil
+        }
+        translation = text
     }
 
-    public mutating func finish() { finished = true }
+    public mutating func finish() {
+        // An empty final result must not promote a superseded draft to history.
+        if let pendingSource {
+            source = pendingSource
+            self.pendingSource = nil
+            translation = ""
+        }
+        finished = true
+    }
 
     /// Removes a draft that turned out to have no words.
     public mutating func discard() {
+        pendingSource = nil
         source = ""
         translation = ""
         finished = true
