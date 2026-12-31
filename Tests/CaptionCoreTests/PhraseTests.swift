@@ -45,7 +45,7 @@ struct PhraseTests {
         }
     }
 
-    @Test func testEarlyDraftAndOneRefreshDuringContinuousSpeech() {
+    @Test func testDraftsContinueUntilTheLastSecondOfContinuousSpeech() {
         var p = Phrases()
         let block = [Float](repeating: 0.1, count: 1600)
         var drafts = [Int]()
@@ -54,7 +54,7 @@ struct PhraseTests {
             if let draft = p.draft() { drafts.append(draft.count) }
         }
         // None in the last stretch before the four-second limit: the finished line is about to replace it.
-        #expect(drafts == [6400, 22400])
+        #expect(drafts == [6400, 22400, 44800])
     }
 
     @Test func testNoDraftsInSilenceOrDuringAPause() {

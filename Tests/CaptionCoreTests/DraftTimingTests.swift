@@ -17,6 +17,31 @@ struct DraftTimingTests {
         #expect(phrases.draft() == nil)
     }
 
+    @Test func onlyWaitingDraftsExpire() {
+        var queue = ClipQueue()
+        let start = ContinuousClock.now
+        queue.finish([1])
+        queue.update([2], now: start)
+        let later = start.advanced(by: .milliseconds(400))
+        #expect(queue.next(now: later) == Clip(samples: [1], finished: true))
+        #expect(queue.next(now: later) == nil)
+        queue.update([2, 3], now: later)
+        #expect(queue.next(now: later) == Clip(samples: [2, 3], finished: false))
+    }
+
+    @Test func delayedRefreshDoesNotCrowdTheFinalLine() {
+        var phrases = Phrases()
+        var drafts = [Int]()
+        for tick in 1...400 {
+            // Silence covers the second deadline. Resume at 1.7 s, shifting
+            // the third draft to 3.1 s, inside the reserved final second.
+            let final = phrases.append((140..<170).contains(tick) ? silence : speech)
+            if phrases.draft() != nil { drafts.append(tick) }
+            if tick == 400 { #expect(final?.count == 64000) }
+        }
+        #expect(drafts == [40, 170])
+    }
+
     @Test func pausesCannotTurnBriefNoiseIntoEarlyText() {
         var phrases = Phrases()
         for block in [speech] + Array(repeating: silence, count: 30) + Array(repeating: speech, count: 10) {

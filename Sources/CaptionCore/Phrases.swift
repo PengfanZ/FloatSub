@@ -6,8 +6,7 @@ public struct Phrases {
     private var voiced = 0
     private var quiet = 0
     private var leadingSilence = 0
-    private var lastDraft = 0
-    private var drafts = 0
+    private var nextDraft = 6400
 
     public init() {}
 
@@ -31,13 +30,13 @@ public struct Phrases {
     }
 
     /// Start the first draft 400 ms after speech begins, excluding retained silence.
-    /// Keep the two-draft budget and leave the last stretch free for the finished line.
+    /// Refresh at 1.4 and 2.8 seconds when background audio prevents a pause.
+    /// Reserve the last second before the four-second limit for the finished line.
     public mutating func draft() -> [Float]? {
-        guard quiet == 0, voiced >= 3840, drafts < 2, samples.count <= 40000 else { return nil }
+        guard quiet == 0, voiced >= 3840, samples.count <= 48000 else { return nil }
         let elapsed = samples.count - leadingSilence
-        guard elapsed >= 6400, drafts == 0 || elapsed - lastDraft >= 16000 else { return nil }
-        drafts += 1
-        lastDraft = elapsed
+        guard elapsed >= nextDraft else { return nil }
+        nextDraft = elapsed + (nextDraft == 6400 ? 16000 : 22400)
         return samples
     }
 
@@ -70,22 +69,27 @@ public struct Clip: Equatable, Sendable {
 /// Audio waiting to be recognized: the newest two finished lines, then the newest draft.
 public struct ClipQueue: Sendable {
     private var lines = [[Float]]()
-    private var draft: [Float]?
+    private var draft: (samples: [Float], queued: ContinuousClock.Instant)?
 
     public init() {}
     public var hasFinished: Bool { !lines.isEmpty }
 
-    public mutating func update(_ samples: [Float]) { draft = samples }
+    public mutating func update(_ samples: [Float], now: ContinuousClock.Instant = .now) {
+        draft = (samples, now)
+    }
 
     public mutating func finish(_ samples: [Float]) {
         draft = nil
         lines = (lines + [samples]).suffix(2)
     }
 
-    public mutating func next() -> Clip? {
+    public mutating func next(now: ContinuousClock.Instant = .now) -> Clip? {
         if !lines.isEmpty { return Clip(samples: lines.removeFirst(), finished: true) }
         defer { draft = nil }
-        return draft.map { Clip(samples: $0, finished: false) }
+        // If we spent 400 ms waiting, let the next update
+        // take this slot instead of starting recognition on stale audio.
+        guard let draft, draft.queued.duration(to: now) < .milliseconds(400) else { return nil }
+        return Clip(samples: draft.samples, finished: false)
     }
 }
 
