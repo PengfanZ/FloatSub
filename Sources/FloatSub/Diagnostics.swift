@@ -36,7 +36,8 @@ extension Session {
                 var dialogue = Dialogue()
                 let translationStart = ContinuousClock.now
                 if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
-                    let text = try await engine.translate(prompt) ?? ""
+                    var text = ""
+                    for try await translation in engine.translate(prompt) { text = translation.text }
                     print(code, "took", translationStart.duration(to: .now))
                     guard !text.isEmpty else { throw Failure("Empty translation.") }
                     if file != nil { print(code, text) }

@@ -40,7 +40,7 @@ After setup, quit and relaunch with Wi-Fi off to check offline operation. If a d
 
 ScreenCaptureKit captures the system mix, including other apps and calls. Start only when you want to caption that audio. FloatSub subscribes to audio buffers only and does not save recordings or transcript files. It downloads model files from Hugging Face and runs inference locally. The last two source lines provide context. Changing the detected language or stopping clears that context.
 
-While someone is speaking, the app shows draft subtitles that may change. After a short pause or four seconds of speech, it replaces them with the finished line. It keeps at most two pending clips so it may skip lines on a busy Mac. Background music can trigger incorrect captions. DRM, exclusive full screen and some Spaces may prevent capture or display. Try windowed video first. Latency and translation quality depend on the hardware and audio source.
+While someone is speaking, the app shows the original words first and fills in a draft translation that may change. After a short pause or four seconds of speech, it replaces the draft with the finished line. That line then moves up and dims when the next one starts. It keeps at most two pending clips so it may skip lines on a busy Mac. Background music can trigger incorrect captions. DRM, exclusive full screen and some Spaces may prevent capture or display. Try windowed video first. Latency and translation quality depend on the hardware and audio source.
 
 ## Development
 

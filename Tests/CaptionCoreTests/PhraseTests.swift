@@ -103,6 +103,69 @@ struct PhraseTests {
         #expect(!Clip(samples: clip, finished: true).accepts(""))
     }
 
+    @Test func testOriginalWordsAppearBeforeTheTranslation() {
+        var captions = Captions()
+        #expect(captions.isEmpty)
+        captions.hear("昨日の夜", translating: true)
+        #expect(captions.source == "昨日の夜" && captions.translation.isEmpty && !captions.isEmpty)
+        captions.translate("Last", complete: false)
+        captions.translate("Last night", complete: true)
+        #expect(captions.translation == "Last night")
+    }
+
+    @Test func testFinishedLineMovesUpWhenTheNextOneStarts() {
+        var captions = Captions()
+        captions.hear("猫", translating: true)
+        captions.translate("A cat", complete: true)
+        captions.hear("猫です", translating: true)
+        #expect(captions.previous.isEmpty && captions.translation == "A cat")
+        captions.translate("It is a cat", complete: true)
+        captions.finish()
+        captions.hear("犬", translating: true)
+        #expect(captions.previous == "It is a cat")
+        #expect(captions.source == "犬" && captions.translation.isEmpty)
+    }
+
+    @Test func testTranslationNeverShrinksWhileItIsBeingRewritten() {
+        var captions = Captions()
+        captions.hear("料理は", translating: true)
+        captions.translate("The food is good", complete: true)
+        captions.translate("The food", complete: false)
+        #expect(captions.translation == "The food is good")
+        captions.translate("The food was delicious", complete: false)
+        #expect(captions.translation == "The food was delicious")
+        captions.translate("Tasty food", complete: true)
+        #expect(captions.translation == "Tasty food")
+        captions.translate("", complete: true)
+        #expect(captions.translation == "Tasty food")
+    }
+
+    @Test func testDiscardedDraftLeavesTheFinishedLine() {
+        var captions = Captions()
+        captions.hear("猫", translating: true)
+        captions.translate("A cat", complete: true)
+        captions.finish()
+        captions.hear("ざわ", translating: true)
+        captions.discard()
+        #expect(captions.previous == "A cat" && captions.source.isEmpty && captions.translation.isEmpty)
+        captions.hear("犬", translating: true)
+        #expect(captions.previous == "A cat" && captions.source == "犬")
+        var noise = Captions()
+        noise.hear("ざわ", translating: true)
+        noise.discard()
+        #expect(noise.isEmpty)
+    }
+
+    @Test func testOriginalCaptionsUseTheMainLine() {
+        var captions = Captions()
+        captions.hear("Good", translating: false)
+        captions.hear("Good morning", translating: false)
+        captions.finish()
+        #expect(captions.source.isEmpty && captions.translation == "Good morning")
+        captions.hear("Hi", translating: false)
+        #expect(captions.previous == "Good morning" && captions.translation == "Hi")
+    }
+
     @Test func testContext() throws {
         var d = Dialogue()
         #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)

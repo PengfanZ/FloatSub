@@ -83,6 +83,47 @@ public struct ClipQueue: Sendable {
     }
 }
 
+/// What the overlay shows: the line being spoken, below the last finished one.
+public struct Captions: Equatable, Sendable {
+    public private(set) var previous = ""
+    public private(set) var source = ""
+    public private(set) var translation = ""
+    private var finished = false
+
+    public init(source: String = "", translation: String = "") {
+        self.source = source
+        self.translation = translation
+    }
+
+    public var isEmpty: Bool { previous.isEmpty && source.isEmpty && translation.isEmpty }
+
+    /// Shows the original words at once. A finished line moves up to make room.
+    public mutating func hear(_ line: String, translating: Bool) {
+        if finished {
+            if !translation.isEmpty { previous = translation }
+            source = ""
+            translation = ""
+            finished = false
+        }
+        if translating { source = line } else { translation = line }
+    }
+
+    /// While a new translation is being written, keeps the older one until the new one is longer,
+    /// so the text grows instead of starting over.
+    public mutating func translate(_ text: String, complete: Bool) {
+        if (complete && !text.isEmpty) || text.count > translation.count { translation = text }
+    }
+
+    public mutating func finish() { finished = true }
+
+    /// Removes a draft that turned out to have no words.
+    public mutating func discard() {
+        source = ""
+        translation = ""
+        finished = true
+    }
+}
+
 public struct Dialogue {
     private var previous = [String]()
     private var lastSource: String?

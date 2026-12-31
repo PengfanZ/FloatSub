@@ -19,8 +19,7 @@ final class Session: ObservableObject {
     @Published var preparationStarted: Date?
     @Published var busy = false
     @Published var stopping = false
-    @Published var source = ""
-    @Published var translation = ""
+    @Published var captions = Captions()
     @Published var preview = false
     let models = Models()
     private var preload: Task<Void, Never>?
@@ -90,9 +89,11 @@ final class Session: ObservableObject {
                         let outdated: @Sendable () -> Bool = { !clip.finished && capture.hasFinishedLine }
                         let line = try await models.recognize(clip.samples, source: source?.id)
                         try Task.checkCancellation()
-                        // The finished line had no words, so its draft was only noise.
-                        if clip.finished && line.text.isEmpty && showingDraft { hide() }
-                        if clip.finished { showingDraft = false }
+                        // The finished line had no words, so any draft of it was only noise.
+                        if clip.finished && line.text.isEmpty && showingDraft {
+                            showingDraft = false
+                            update { $0.discard() }
+                        }
                         guard clip.accepts(line.text), !outdated() else { continue }
                         if source == nil && clip.finished {
                             status = "Detected · \(CaptionLanguage.sourceName(line.language))"
@@ -101,15 +102,15 @@ final class Session: ObservableObject {
                         var context = clip.finished ? dialogue : Dialogue()
                         let prompt = context.prompt(for: line.text, source: line.language, target: target)
                         if clip.finished { dialogue = context }
-                        if let prompt {
-                            let output = try await models.translate(prompt, unless: outdated)
-                            try Task.checkCancellation()
-                            guard let output, !output.isEmpty else { continue }
-                            show(line.text, output)
-                        } else {
-                            show("", line.text)
-                        }
+                        update { $0.hear(line.text, translating: prompt != nil) }
                         showingDraft = !clip.finished
+                        if let prompt {
+                            for try await translation in models.translate(prompt, unless: outdated) {
+                                update { $0.translate(translation.text, complete: translation.complete) }
+                            }
+                            try Task.checkCancellation()
+                        }
+                        if clip.finished { update { $0.finish() } }
                     }
                 }
             } catch {
@@ -142,10 +143,14 @@ final class Session: ObservableObject {
     }
 
     func show(_ line: String, _ output: String, sample: Bool = false) {
+        update(sample: sample) { $0 = Captions(source: line, translation: output) }
+    }
+
+    private func update(sample: Bool = false, _ change: (inout Captions) -> Void) {
+        change(&captions)
+        guard !captions.isEmpty else { return hide() }
         expiry?.cancel()
         preview = sample
-        source = line
-        translation = output
         if panel == nil {
             let frame = (NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800))
             let width = min(frame.width * 0.84, 1000)
@@ -178,8 +183,7 @@ final class Session: ObservableObject {
         expiry?.cancel()
         panel?.orderOut(nil)
         preview = false
-        source = ""
-        translation = ""
+        captions = Captions()
     }
 }
 
@@ -189,19 +193,32 @@ struct Caption: View {
     @AppStorage("size") var size = 32.0
     @AppStorage("opacity") var opacity = 0.76
 
+    // With the original hidden, there is nothing to show until the first translated word.
+    private var blank: Bool {
+        session.captions.previous.isEmpty && session.captions.translation.isEmpty && !bilingual
+    }
+
     var body: some View {
-        VStack(spacing: 5) {
-            if bilingual && !session.source.isEmpty {
-                Text(session.source).font(.system(size: size * 0.66)).foregroundStyle(.white.opacity(0.82)).lineLimit(2)
+        // Aligned to the left, so words already on screen stay still while the line grows.
+        VStack(alignment: .leading, spacing: 5) {
+            if !session.captions.previous.isEmpty {
+                Text(session.captions.previous).font(.system(size: size * 0.66)).foregroundStyle(.white.opacity(0.55)).lineLimit(2)
             }
-            Text(session.translation).font(.system(size: size, weight: .semibold)).lineLimit(3)
+            if bilingual && !session.captions.source.isEmpty {
+                Text(session.captions.source).font(.system(size: size * 0.66)).foregroundStyle(.white.opacity(0.82)).lineLimit(2)
+            }
+            if !session.captions.translation.isEmpty {
+                Text(session.captions.translation).font(.system(size: size, weight: .semibold)).lineLimit(3)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .minimumScaleFactor(0.55)
-        .multilineTextAlignment(.center)
+        .multilineTextAlignment(.leading)
         .shadow(color: .black, radius: 2, y: 1)
         .padding(.horizontal, 22).padding(.vertical, 12)
         .background(.black.opacity(opacity), in: RoundedRectangle(cornerRadius: 15))
+        .opacity(blank ? 0 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
     }

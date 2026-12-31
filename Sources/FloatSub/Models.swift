@@ -86,11 +86,31 @@ actor Models {
         return (Phrases.isPlausible(line, for: clip) ? line : "", source ?? results.first?.language ?? "und")
     }
 
-    /// Returns nil if the translation is no longer needed.
-    func translate(_ prompt: String, unless outdated: @Sendable () -> Bool = { false }) throws -> String? {
-        guard let translator else { throw Failure("Qwen unavailable.") }
-        return try translator.generate(prompt, unless: outdated)
+    /// The translation as it is written. It ends with a complete one, unless the line became outdated.
+    nonisolated func translate(_ prompt: String, unless outdated: @escaping @Sendable () -> Bool = { false })
+        -> AsyncThrowingStream<Translation, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let work = Task {
+                do {
+                    try await generate(prompt, unless: outdated) { continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in work.cancel() }
+        }
     }
+
+    private func generate(_ prompt: String, unless outdated: () -> Bool, onText: (Translation) -> Void) throws {
+        guard let translator else { throw Failure("Qwen unavailable.") }
+        try translator.generate(prompt, unless: outdated, onText: onText)
+    }
+}
+
+struct Translation: Sendable {
+    let text: String
+    let complete: Bool
 }
 
 // Only accessed through the Models actor, which serializes access to the native context.
@@ -122,7 +142,7 @@ private final class Translator {
         llama_backend_free()
     }
 
-    func generate(_ prompt: String, unless outdated: () -> Bool) throws -> String? {
+    func generate(_ prompt: String, unless outdated: () -> Bool, onText: (Translation) -> Void) throws {
         let vocab = llama_model_get_vocab(model)
         llama_memory_clear(llama_get_memory(context), true)
         var tokens = [llama_token](repeating: 0, count: 1900)
@@ -136,7 +156,7 @@ private final class Translator {
         var buffer = [CChar](repeating: 0, count: 1024)
         for _ in 0..<112 {
             try Task.checkCancellation()
-            if outdated() { return nil }
+            if outdated() { return }
             let result = tokens.withUnsafeMutableBufferPointer {
                 llama_decode(context, llama_batch_get_one($0.baseAddress, length))
             }
@@ -147,9 +167,14 @@ private final class Translator {
             guard size >= 0 else { throw Failure("Invalid translation output.") }
             bytes.append(contentsOf: buffer.prefix(Int(size)).map { UInt8(bitPattern: $0) })
             if buffer.prefix(Int(size)).contains(10), bytes.count > 2 { break }
+            // A character can span two tokens, so wait until the text is valid.
+            if let text = String(bytes: bytes, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                onText(Translation(text: text, complete: false))
+            }
             tokens[0] = token
             length = 1
         }
-        return String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        onText(Translation(text: text, complete: true))
     }
 }
