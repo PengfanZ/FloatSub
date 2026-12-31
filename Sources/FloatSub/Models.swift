@@ -117,6 +117,7 @@ struct Translation: Sendable {
 private final class Translator {
     let model: OpaquePointer
     let context: OpaquePointer
+    private var cachedPrompt = [llama_token]()
 
     init(_ file: URL) throws {
         llama_backend_init()
@@ -144,23 +145,35 @@ private final class Translator {
 
     func generate(_ prompt: String, unless outdated: () -> Bool, onText: (Translation) -> Void) throws {
         let vocab = llama_model_get_vocab(model)
-        llama_memory_clear(llama_get_memory(context), true)
         var tokens = [llama_token](repeating: 0, count: 1900)
         let count = llama_tokenize(vocab, prompt, Int32(prompt.utf8.count), &tokens, 1900, false, true)
         guard count > 0, let sampler = llama_sampler_init_greedy() else {
             throw Failure("Could not prepare subtitle text.")
         }
         defer { llama_sampler_free(sampler) }
-        var length = count
+        // Keep only the identical prompt prefix. Drop all generated tokens and
+        // always decode the last prompt token to obtain fresh logits.
+        let promptTokens = Array(tokens.prefix(Int(count)))
+        let memory = llama_get_memory(context)
+        var shared = zip(cachedPrompt, promptTokens.dropLast()).prefix { $0 == $1 }.count
+        if shared == 0 || !llama_memory_seq_rm(memory, 0, Int32(shared), -1) {
+            llama_memory_clear(memory, true)
+            shared = 0
+        }
+        // Cancellation or a failed decode must never advertise an unevaluated prefix.
+        cachedPrompt = []
+        var length = count - Int32(shared)
         var bytes = [UInt8]()
         var buffer = [CChar](repeating: 0, count: 1024)
         for _ in 0..<112 {
             try Task.checkCancellation()
             if outdated() { return }
             let result = tokens.withUnsafeMutableBufferPointer {
-                llama_decode(context, llama_batch_get_one($0.baseAddress, length))
+                llama_decode(context, llama_batch_get_one($0.baseAddress?.advanced(by: shared), length))
             }
             guard result == 0 else { throw Failure("Qwen could not decode the subtitle.") }
+            cachedPrompt = promptTokens
+            shared = 0
             let token = llama_sampler_sample(sampler, context, -1)
             if llama_vocab_is_eog(vocab, token) { break }
             let size = llama_token_to_piece(vocab, token, &buffer, 1024, 0, false)
