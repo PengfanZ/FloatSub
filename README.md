@@ -42,6 +42,8 @@ FloatSub needs about 3 GB of disk space for its models and several GB of memory 
 
 For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
 
+The menu follows your Mac's language and comes in English, Simplified Chinese and Traditional Chinese. To set it only for FloatSub, open **System Settings → General → Language & Region**, add FloatSub under **Applications** and reopen it.
+
 ## Languages
 
 Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish, Turkish and Ukrainian.
@@ -58,7 +60,7 @@ Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show 
 
 ## Help and feedback
 
-Found a problem or want a language added? [Open an issue](https://github.com/PengfanZ/FloatSub/issues). If FloatSub helps you, a star makes it easier for others to find.
+Found a problem or want the menu in your language? [Open an issue](https://github.com/PengfanZ/FloatSub/issues). If FloatSub helps you, a star makes it easier for others to find.
 
 ## License
 

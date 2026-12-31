@@ -22,6 +22,12 @@ Run `bash build.command` before `bash test.command` on macOS to fetch the framew
 
 The project license covers the FloatSub source. Dependencies and model weights retain their respective licenses.
 
+## Translate the menu
+
+The app's text lives in `Resources/<language>.lproj`, with the English text as the key. To add a language, copy `zh-Hans.lproj`, translate the right side of each line and add the language code to `CFBundleLocalizations` in `Info.plist` and to `languages` in `LocalizationTests.swift`. The tests fail if any text is missing or no longer used. Language names come from macOS.
+
+To see the app in another language, quit it and run `open dist/FloatSub.app --args -AppleLanguages '(zh-Hans)'`.
+
 ## Local checks on macOS
 
 Quit FloatSub first. To check Japanese to Simplified Chinese and English without capturing system audio, generate a short Japanese sample and run the app from the repository root.
