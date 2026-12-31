@@ -5,6 +5,7 @@ import CaptionCore
 final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
     let feed = AsyncThrowingStream<[Float], Error>.makeStream(bufferingPolicy: .bufferingNewest(2))
     private var stream: SCStream?
+    private var resampler = SpeechResampler()
     private var phrases = Phrases()
 
     func start() async throws {
@@ -50,9 +51,7 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
             CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
         }
         guard status == noErr else { return }
-        let mono = stride(from: 0, to: floats.count - 2, by: 3).map { i -> Float in
-            (floats[i] + floats[i + 1] + floats[i + 2]) / 3
-        }
+        let mono = resampler.convert(floats)
         if let clip = phrases.append(mono) { feed.continuation.yield(clip) }
     }
 }

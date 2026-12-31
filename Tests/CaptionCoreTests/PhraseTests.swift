@@ -30,3 +30,17 @@ final class PhraseTests: XCTestCase {
         XCTAssertTrue(prompt.contains("English"))
     }
 }
+
+extension PhraseTests {
+    func testResamplingAcrossUnevenBuffers() {
+        let samples = (0..<4800).map { Float(sin(Double($0) * .pi / 2)) }
+        var whole = SpeechResampler()
+        let expected = whole.convert(samples)
+        XCTAssertEqual(expected.count, 1600)
+        // 12 kHz is above the output Nyquist frequency.
+        XCTAssertTrue(expected.dropFirst(30).allSatisfy { abs($0) < 0.01 })
+        var split = SpeechResampler()
+        let start = split.convert(Array(samples.prefix(512)))
+        XCTAssertEqual(start + split.convert(Array(samples.dropFirst(512))), expected)
+    }
+}

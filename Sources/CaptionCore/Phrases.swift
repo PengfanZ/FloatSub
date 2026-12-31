@@ -50,3 +50,33 @@ public struct Dialogue {
         """
     }
 }
+
+/// A windowed-sinc low-pass filter before 48 to 16 kHz decimation.
+/// Carry incomplete frames and filter history across capture callbacks.
+public struct SpeechResampler {
+    private static let taps: [Float] = {
+        let raw = (-24...24).map { i -> Double in
+            let x = Double(i) * Double.pi
+            let sinc = i == 0 ? 0.29 : sin(x * 0.29) / x
+            return sinc * (0.54 + 0.46 * cos(x / 24))
+        }
+        let sum = raw.reduce(0, +)
+        return raw.map { Float($0 / sum) }
+    }()
+    private var history = [Float](repeating: 0, count: 48)
+    public init() {}
+
+    public mutating func convert(_ input: [Float]) -> [Float] {
+        history.append(contentsOf: input)
+        let count = (history.count - 48) / 3
+        var output = [Float]()
+        output.reserveCapacity(count)
+        for n in 0..<count {
+            var value: Float = 0
+            for k in Self.taps.indices { value += history[n * 3 + k] * Self.taps[k] }
+            output.append(value)
+        }
+        history.removeFirst(count * 3)
+        return output
+    }
+}
