@@ -13,6 +13,16 @@ The first build needs internet access for Swift packages and the pinned llama.cp
 
 `bash release.command` builds the last commit in a temporary folder and writes `dist/FloatSub.zip` with its checksum.
 
+## Notarizing a release
+
+Run `bash release.command` from the commit you intend to distribute. Check the version and checksum before submitting. The existing ZIP and installed app stay unchanged.
+
+- `bash notarize.command --check` tests hardened runtime signing and ZIP extraction in a temporary directory with an ad-hoc signature. It does not contact Apple or produce a distribution build.
+- To submit, install a [Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) with its private key. Store notarization credentials locally with `xcrun notarytool store-credentials FloatSub` using the interactive prompts. Keep passwords and private keys out of the repository.
+- Run `security find-identity -v -p codesigning` and copy the 40-character fingerprint of the intended Developer ID Application identity. Run `DEVELOPER_ID_SHA1=YOUR_FINGERPRINT bash notarize.command --submit`. If you used another Keychain profile, also set `NOTARY_PROFILE`.
+
+The submission signs the framework and app with secure timestamps, uploads the ZIP to Apple and waits for acceptance. It staples the ticket to the app, repacks it, and checks the extracted app with Gatekeeper. Only publish the resulting ZIP and checksum from the printed `dist/notary-*` directory. Keep the submission record private. The script does not publish to GitHub.
+
 ## Tests and libraries
 
 Run `bash build.command` before `bash test.command` on macOS to fetch the framework. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
