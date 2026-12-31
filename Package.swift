@@ -1,6 +1,12 @@
 // swift-tools-version: 5.10
 import PackageDescription
 
+#if os(Linux)
+let package = Package(name: "FloatSub", targets: [
+    .target(name: "CaptionCore"),
+    .testTarget(name: "CaptionCoreTests", dependencies: ["CaptionCore"])
+])
+#else
 let package = Package(
     name: "FloatSub",
     platforms: [.macOS(.v14)],
@@ -16,3 +22,4 @@ let package = Package(
         .testTarget(name: "CaptionCoreTests", dependencies: ["CaptionCore"])
     ]
 )
+#endif

@@ -1,0 +1,135 @@
+import Foundation
+import CryptoKit
+import WhisperKit
+import CaptionCore
+import llama
+
+actor Models {
+    private let base = URL.applicationSupportDirectory.appending(path: "FloatSub")
+    private let variant = "openai_whisper-large-v3-v20240930_turbo_632MB"
+    private let filename = "Qwen3-4B-Q4_K_M.gguf"
+    private var whisper: WhisperKit?
+    private var translator: Translator?
+
+    func prepare(status: @Sendable (String) async -> Void) async throws {
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        if whisper == nil {
+            let marker = base.appending(path: "whisper-path")
+            let folder: URL
+            if let path = try? String(contentsOf: marker, encoding: .utf8),
+               FileManager.default.fileExists(atPath: path) {
+                folder = URL(fileURLWithPath: path)
+            } else {
+                await status("Downloading Whisper Turbo…")
+                folder = try await WhisperKit.download(variant: variant, downloadBase: base)
+            }
+            try Task.checkCancellation()
+            await status("Loading Whisper · first run may take minutes")
+            let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: base,
+                                          verbose: false, load: true, download: false)
+            whisper = try await WhisperKit(config)
+            try folder.path.write(to: marker, atomically: true, encoding: .utf8)
+        }
+        try Task.checkCancellation()
+        if translator == nil {
+            let file = base.appending(path: filename)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                await status("Downloading Qwen3 · 2.5 GB…")
+                let url = URL(string: "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/" + filename)!
+                let (temp, response) = try await URLSession.shared.download(from: url)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    throw Failure("Qwen download failed. Check the connection and retry.")
+                }
+                await status("Verifying Qwen3…")
+                let handle = try FileHandle(forReadingFrom: temp)
+                defer { try? handle.close() }
+                var hash = SHA256()
+                while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+                    try Task.checkCancellation()
+                    hash.update(data: chunk)
+                }
+                let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+                guard digest == "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" else {
+                    throw Failure("Incomplete or changed Qwen model. Retry the download.")
+                }
+                try FileManager.default.moveItem(at: temp, to: file)
+            }
+            await status("Loading Qwen3…")
+            translator = try Translator(file)
+        }
+    }
+
+    func recognize(_ clip: [Float]) async throws -> String {
+        guard let whisper else { throw Failure("Whisper unavailable.") }
+        let options = DecodingOptions(language: "ja", temperatureFallbackCount: 0,
+                                      sampleLength: 96, skipSpecialTokens: true)
+        let results: [TranscriptionResult] = try await whisper.transcribe(audioArray: clip, decodeOptions: options)
+        return results.flatMap(\.segments).filter { $0.noSpeechProb < 0.65 }
+            .map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func translate(_ prompt: String) throws -> String {
+        guard let translator else { throw Failure("Qwen unavailable.") }
+        return try translator.generate(prompt)
+    }
+}
+
+// Only accessed through the Models actor, which serializes access to the native context.
+private final class Translator {
+    let model: OpaquePointer
+    let context: OpaquePointer
+
+    init(_ file: URL) throws {
+        llama_backend_init()
+        var params = llama_model_default_params()
+        params.n_gpu_layers = 99
+        guard let loaded = llama_model_load_from_file(file.path, params) else {
+            throw Failure("Cannot load Qwen3.")
+        }
+        var settings = llama_context_default_params()
+        settings.n_ctx = 2048
+        settings.n_batch = 2048
+        guard let ctx = llama_init_from_model(loaded, settings) else {
+            llama_model_free(loaded)
+            throw Failure("Cannot allocate translation memory.")
+        }
+        model = loaded
+        context = ctx
+    }
+
+    deinit {
+        llama_free(context)
+        llama_model_free(model)
+        llama_backend_free()
+    }
+
+    func generate(_ prompt: String) throws -> String {
+        let vocab = llama_model_get_vocab(model)
+        llama_memory_clear(llama_get_memory(context), true)
+        var tokens = [llama_token](repeating: 0, count: 1900)
+        let count = llama_tokenize(vocab, prompt, Int32(prompt.utf8.count), &tokens, 1900, false, true)
+        guard count > 0, let sampler = llama_sampler_init_greedy() else {
+            throw Failure("Could not prepare subtitle text.")
+        }
+        defer { llama_sampler_free(sampler) }
+        var length = count
+        var bytes = [UInt8]()
+        var buffer = [CChar](repeating: 0, count: 1024)
+        for _ in 0..<112 {
+            try Task.checkCancellation()
+            let result = tokens.withUnsafeMutableBufferPointer {
+                llama_decode(context, llama_batch_get_one($0.baseAddress, length))
+            }
+            guard result == 0 else { throw Failure("Qwen could not decode the subtitle.") }
+            let token = llama_sampler_sample(sampler, context, -1)
+            if llama_vocab_is_eog(vocab, token) { break }
+            let size = llama_token_to_piece(vocab, token, &buffer, 1024, 0, false)
+            guard size >= 0 else { throw Failure("Invalid translation output.") }
+            bytes.append(contentsOf: buffer.prefix(Int(size)).map { UInt8(bitPattern: $0) })
+            if buffer.prefix(Int(size)).contains(10), bytes.count > 2 { break }
+            tokens[0] = token
+            length = 1
+        }
+        return String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
