@@ -13,14 +13,25 @@ extension Session {
             } else {
                 clip = try await capturePhrase()
             }
-            let engine = Models()
+            let engine = models
+            let start = ContinuousClock.now
             try await engine.prepare { print($0) }
+            print("Models ready after", start.duration(to: .now))
+            if await engine.hasCachedFiles() {
+                let restart = ContinuousClock.now
+                try await engine.prepare { _ in }
+                print("Reusing loaded models took", restart.duration(to: .now))
+            }
+            let recognitionStart = ContinuousClock.now
             let line = try await engine.recognize(clip)
+            print("Whisper took", recognitionStart.duration(to: .now))
             guard !line.isEmpty else { throw Failure("No speech recognized.") }
             if file != nil { print("JA", line) }
             for english in [false, true] {
                 var dialogue = Dialogue()
+                let translationStart = ContinuousClock.now
                 let text = try await engine.translate(dialogue.prompt(for: line, english: english))
+                print(english ? "English took" : "Chinese took", translationStart.duration(to: .now))
                 guard !text.isEmpty else { throw Failure("Empty translation.") }
                 if file != nil { print(english ? "EN" : "ZH", text) }
                 show(line, text)

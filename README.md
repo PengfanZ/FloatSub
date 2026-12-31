@@ -20,6 +20,12 @@ The first build needs internet access for Swift packages and the pinned llama.cp
 3. Reserve several GB for the first model download and Core ML compilation. The first Core ML setup can take over 10 minutes on an M1 Pro. Reopen the menu to see elapsed time. Models and the tokenizer stay in `~/Library/Application Support/FloatSub`. Capture starts after model loading.
 4. Play Japanese dialogue. Live captions pass clicks through to the player. Click **Stop** before switching languages. Quit to release model memory.
 
+### Faster startup
+
+FloatSub loads local Whisper and Qwen3 models concurrently. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+
+Core ML can recompile models after system or app changes. The elapsed timer includes preparation time. The file check below reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
+
 After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.
 
 ## Privacy and limitations

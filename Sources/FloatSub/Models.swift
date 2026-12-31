@@ -11,6 +11,15 @@ actor Models {
     private var whisper: WhisperKit?
     private var translator: Translator?
 
+    func hasCachedFiles() -> Bool {
+        guard let path = try? String(contentsOf: base.appending(path: "whisper-path"), encoding: .utf8),
+              FileManager.default.fileExists(atPath: path) else { return false }
+        let tokenizer = base.appending(path: "models/openai/whisper-large-v3")
+        return [base.appending(path: filename), tokenizer.appending(path: "tokenizer.json"),
+                tokenizer.appending(path: "tokenizer_config.json"), tokenizer.appending(path: "config.json")]
+            .allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     func prepare(status: @Sendable (String) async -> Void) async throws {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         if whisper == nil {
@@ -27,7 +36,15 @@ actor Models {
             await status("Loading Whisper · first run may take minutes")
             let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: base,
                                           verbose: false, load: true, download: false)
-            whisper = try await WhisperKit(config)
+            let qwen = base.appending(path: filename)
+            if translator == nil && FileManager.default.fileExists(atPath: qwen.path) {
+                // Native Qwen setup can overlap Core ML loading when both files are local.
+                async let recognition = WhisperKit(config)
+                translator = try Translator(qwen)
+                whisper = try await recognition
+            } else {
+                whisper = try await WhisperKit(config)
+            }
             try folder.path.write(to: marker, atomically: true, encoding: .utf8)
         }
         try Task.checkCancellation()

@@ -22,7 +22,8 @@ final class Session: ObservableObject {
     @Published var source = ""
     @Published var translation = ""
     @Published var preview = false
-    private let models = Models()
+    let models = Models()
+    private var preload: Task<Void, Never>?
     private var runner: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var panel: NSPanel?
@@ -35,6 +36,22 @@ final class Session: ObservableObject {
             Task { await runCheck(file: URL(fileURLWithPath: args[2])) }
         } else if args.count == 2 && args[1] == "--check-capture" {
             Task { await runCheck(file: nil) }
+        } else if UserDefaults.standard.bool(forKey: "preloadModels") {
+            preload = Task {
+                defer { preload = nil }
+                guard await models.hasCachedFiles() else { return }
+                if !busy {
+                    status = "Loading saved models…"
+                    preparationStarted = Date()
+                }
+                do {
+                    try await models.prepare { _ in }
+                    if !busy { status = "Models ready · Japanese audio" }
+                } catch {
+                    if !busy { status = "Couldn’t preload models. Press Start to retry." }
+                }
+                if !busy { preparationStarted = nil }
+            }
         }
     }
 
@@ -51,8 +68,10 @@ final class Session: ObservableObject {
             do {
                 let display = try await Audio.requestDisplay()
                 try Task.checkCancellation()
-                preparationStarted = Date()
+                preparationStarted = preparationStarted ?? Date()
                 status = "Preparing models…"
+                await preload?.value
+                try Task.checkCancellation()
                 try await models.prepare { [weak self] text in
                     await self?.setStatus(text)
                 }
@@ -168,6 +187,7 @@ struct Caption: View {
 
 struct Controls: View {
     @ObservedObject var session: Session
+    @AppStorage("preloadModels") var preloadModels = false
     @AppStorage("english") var english = false
     @AppStorage("bilingual") var bilingual = true
     @AppStorage("size") var size = 32.0
@@ -202,6 +222,8 @@ struct Controls: View {
                 Text(session.busy ? "Stop" : "Start translating").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.stopping)
             Divider()
+            Toggle("Load saved models at launch", isOn: $preloadModels)
+                .help("Uses several GB of memory. Audio capture waits for Start.")
             Toggle("Show Japanese above translation", isOn: $bilingual)
             Slider(value: $size, in: 18...46, step: 1) { Text("Text size") }
             Slider(value: $opacity, in: 0...1) { Text("Background") }
