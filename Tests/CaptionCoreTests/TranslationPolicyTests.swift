@@ -34,13 +34,13 @@ struct TranslationPolicyTests {
         }
     }
 
-    @Test func correctedSourceAndTranslationChangeTogether() {
+    @Test func heardWordsNeverWaitForTheirTranslation() {
         var c = Captions()
         c.hear("行きます", translating: true)
         c.translate("I will go", complete: true)
         c.hear("行きません", translating: true)
         c.translate("I won", complete: false)
-        #expect(c.source == "行きます" && c.translation == "I will go")
+        #expect(c.source == "行きません" && c.translation == "I will go")
         c.translate("I won't go", complete: true)
         #expect(c.source == "行きません" && c.translation == "I won't go")
         c.hear("I won't go", translating: false)
@@ -66,6 +66,13 @@ struct TranslationPolicyTests {
         #expect(c.source == "犬" && c.translation.isEmpty)
         c.hear("鳥", translating: true)
         #expect(c.previous.isEmpty)
+        // The same words heard twice still have no translation of their own.
+        c.translate("Bird", complete: true)
+        c.hear("馬", translating: true)
+        c.hear("馬", translating: true)
+        c.finish()
+        #expect(c.source == "馬" && c.translation.isEmpty)
+        c.hear("鳥", translating: true)
         c.translate("Bird", complete: true)
         c.hear("魚", translating: true)
         c.discard()
@@ -85,7 +92,7 @@ extension TranslationPolicyTests {
         c.translate("今天。", complete: true, draftTarget: .simplified)
         c.hear("Today is nice", translating: true)
         c.translate("今天天气不错。", complete: true, draftTarget: .simplified)
-        #expect(c.translation == "今天。" && c.source == "Today")
+        #expect(c.translation == "今天。" && c.source == "Today is nice")
         c.hear("Today is lovely", translating: true)
         c.translate("今天天气", complete: false, draftTarget: .simplified)
         #expect(c.translation == "今天天气")
@@ -143,7 +150,7 @@ extension TranslationPolicyTests {
         c.translate("Last night.", complete: true, draftTarget: .english)
         c.hear("昨日、駅", translating: true)
         c.translate("At the station.", complete: true, draftTarget: .english)
-        #expect(c.source == "昨日")
+        #expect(c.source == "昨日、駅" && c.translation == "Last night.")
         c.hear("昨日、駅で友達", translating: true)
         c.translate("I met a", complete: false, draftTarget: .english)
         #expect(c.translation == "Last night.")

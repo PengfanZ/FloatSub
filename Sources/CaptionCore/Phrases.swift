@@ -7,6 +7,8 @@ public struct Phrases {
     private var quiet = 0
     private var leadingSilence = 0
     private var lastDraft = 0
+    /// Audio from before detection, past the first 352 ms. It doesn't count toward any limit.
+    private var extraLead: Int { max(0, leadingSilence - 5632) }
 
     public init() {}
 
@@ -21,12 +23,14 @@ public struct Phrases {
             quiet += block.count
         }
         if voiced == 0 {
-            // Retain 352 ms before detection so quiet consonants survive VAD onset.
-            if samples.count > 5632 { samples.removeFirst(samples.count - 5632) }
+            // Retain 680 ms before detection. Quiet words over background sound are detected late.
+            if samples.count > 10880 { samples.removeFirst(samples.count - 10880) }
             return nil
         }
-        guard quiet >= 3584 || samples.count >= 64000 else { return nil }
-        let completed = voiced >= 2400 ? samples : nil
+        let length = samples.count - extraLead
+        guard quiet >= 3584 || length >= 64000 else { return nil }
+        // `isPlausible` must still see how short a brief sound is.
+        let completed = voiced >= 2400 ? Array(samples.dropFirst(length > 16000 ? 0 : extraLead)) : nil
         // The end of a pause may already include the next speaker's onset.
         // Never carry voiced audio across the continuous speech limit.
         let lead = Array(samples.suffix(min(quiet, 2560)))
@@ -38,7 +42,7 @@ public struct Phrases {
     /// First draft after 320 ms of speech onset, then every 576 ms.
     /// Retry after 448 ms on a blank line. Reserve the last 416 ms for the final.
     public mutating func draft(hasRecognizedText: @autoclosure () -> Bool = true) -> [Float]? {
-        guard quiet == 0, voiced >= 3840, samples.count <= 57344 else { return nil }
+        guard quiet == 0, voiced >= 3840, samples.count - extraLead <= 57344 else { return nil }
         let elapsed = samples.count - leadingSilence
         if lastDraft == 0 {
             guard elapsed >= 5120 else { return nil }
@@ -113,7 +117,8 @@ public struct Captions: Equatable, Sendable {
     public private(set) var source = ""
     public private(set) var translation = ""
     private var finished = false
-    private var pendingSource: String?
+    /// The words that `translation` belongs to. A newer `source` may still be waiting for its own.
+    private var translatedSource = ""
     private var draft = Draft()
 
     /// The newest translated draft of the line being spoken.
@@ -126,11 +131,13 @@ public struct Captions: Equatable, Sendable {
     public init(source: String = "", translation: String = "") {
         self.source = source
         self.translation = translation
+        translatedSource = source
     }
 
     public var isEmpty: Bool { previous.isEmpty && source.isEmpty && translation.isEmpty }
 
-    /// Shows the original words at once. A finished line moves up to make room.
+    /// Shows the original words at once, even while an older translation is still below them.
+    /// A finished line moves up to make room.
     public mutating func hear(_ line: String, translating: Bool) {
         if finished {
             if !translation.isEmpty { previous = translation }
@@ -138,17 +145,10 @@ public struct Captions: Equatable, Sendable {
             translation = ""
             finished = false
         }
-        pendingSource = nil
-        if translating {
-            // Keep the visible pair together until a revision has readable text.
-            if source != line && !translation.isEmpty {
-                pendingSource = line
-            } else {
-                source = line
-            }
-        } else {
-            source = ""
+        source = translating ? line : ""
+        if !translating {
             translation = line
+            translatedSource = ""
         }
     }
 
@@ -174,11 +174,8 @@ public struct Captions: Equatable, Sendable {
         }
         guard (complete && !text.isEmpty) || text.count > translation.count else { return }
         if !complete { draft.changedLine = true }
-        if let pendingSource {
-            source = pendingSource
-            self.pendingSource = nil
-        }
         translation = text
+        translatedSource = source
     }
 
     private static func words(_ text: String) -> String {
@@ -212,18 +209,13 @@ public struct Captions: Equatable, Sendable {
     public mutating func finish() {
         draft = Draft()
         // An empty final result must not promote a superseded draft to history.
-        if let pendingSource {
-            source = pendingSource
-            self.pendingSource = nil
-            translation = ""
-        }
+        if translatedSource != source { translation = "" }
         finished = true
     }
 
     /// Removes a draft that turned out to have no words.
     public mutating func discard() {
         draft = Draft()
-        pendingSource = nil
         source = ""
         translation = ""
         finished = true

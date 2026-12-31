@@ -13,7 +13,7 @@ struct DraftTimingTests {
             #expect(phrases.draft() == nil)
         }
         _ = phrases.append(speech, speech: true)
-        #expect(phrases.draft()?.count == 5632 + 5120)
+        #expect(phrases.draft()?.count == 10880 + 5120)
         #expect(phrases.draft() == nil)
     }
 

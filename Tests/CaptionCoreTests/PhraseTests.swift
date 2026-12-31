@@ -13,6 +13,38 @@ struct PhraseTests {
         #expect(p.append(quiet, speech: false) == nil)
     }
 
+    @Test func openingWordsSurviveLateDetection() {
+        // Quiet words over background sound can start 680 ms before they are detected.
+        var p = Phrases()
+        for _ in 0..<100 { _ = p.append([Float](repeating: 0, count: 160), speech: false) }
+        for _ in 0..<68 { _ = p.append([Float](repeating: 0.1, count: 160), speech: false) }
+        var drafts = [[Float]]()
+        var final: [Float]?
+        var spoken = 0
+        while final == nil, spoken < 500 {
+            final = p.append([Float](repeating: 0.2, count: 160), speech: true)
+            if let draft = p.draft() { drafts.append(draft) }
+            spoken += 1
+        }
+        for clip in drafts + [final ?? []] {
+            #expect(clip.prefix(10880).allSatisfy { $0 == 0.1 } && clip.dropFirst(10880).allSatisfy { $0 == 0.2 })
+        }
+        // The longer start takes nothing from the end of a long line.
+        #expect(spoken * 160 >= 64000 - 5632 && spoken * 160 < 64000 - 5632 + 160)
+        #expect(drafts.count == 6)
+    }
+
+    @Test func briefSoundsStillLookBrief() {
+        let madeUp = "Thanks for watching!"
+        var p = Phrases()
+        for _ in 0..<100 { _ = p.append([Float](repeating: 0, count: 160), speech: false) }
+        for _ in 0..<32 { _ = p.append([Float](repeating: 0.2, count: 160), speech: true) }
+        #expect(p.draft().map { Phrases.isPlausible(madeUp, for: $0) } == false)
+        var final: [Float]?
+        for _ in 0..<40 where final == nil { final = p.append([Float](repeating: 0, count: 160), speech: false) }
+        #expect(final.map { Phrases.isPlausible(madeUp, for: $0) } == false)
+    }
+
     @Test func testContinuousAudio() {
         var p = Phrases()
         let block = [Float](repeating: 0.1, count: 1600)

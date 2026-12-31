@@ -10,17 +10,21 @@ final class SpeechDetector {
     private var cell: MLMultiArray
     private var pending = [Float]()
     private var active = false
+    private var silentFrames = 0
 
     init(folder: URL) throws {
         let config = MLModelConfiguration()
         config.computeUnits = .cpuOnly
         model = try MLModel(contentsOf: folder, configuration: config)
-        input = try MLMultiArray(shape: [1,576], dataType: .float32)
-        hidden = try MLMultiArray(shape: [1,128], dataType: .float32)
-        cell = try MLMultiArray(shape: [1,128], dataType: .float32)
-        for tensor in [input, hidden, cell] {
-            tensor.dataPointer.initializeMemory(as: Float.self, repeating: 0, count: tensor.count)
-        }
+        input = try Self.zeros(576)
+        hidden = try Self.zeros(128)
+        cell = try Self.zeros(128)
+    }
+
+    private static func zeros(_ count: Int) throws -> MLMultiArray {
+        let tensor = try MLMultiArray(shape: [1, count as NSNumber], dataType: .float32)
+        tensor.dataPointer.initializeMemory(as: Float.self, repeating: 0, count: count)
+        return tensor
     }
 
     func process(_ samples: [Float], onFrame: ([Float], Bool) -> Void) throws {
@@ -42,6 +46,14 @@ final class SpeechDetector {
             cell = c
             data.update(from: data.advanced(by: 512), count: 64)
             active = probability >= (active ? 0.30 : 0.50)
+            // Earlier sound lingers in the state and can delay the next detection by a second.
+            // Start afresh after every 2 s without speech.
+            silentFrames = probability < 0.05 ? silentFrames + 1 : 0
+            if silentFrames == 62 {
+                hidden = try Self.zeros(128)
+                cell = try Self.zeros(128)
+                silentFrames = 0
+            }
             onFrame(frame, active)
         }
     }
