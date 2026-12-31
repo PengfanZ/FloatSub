@@ -23,7 +23,7 @@
 
 1. [Download FloatSub.zip](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip), open it and move FloatSub to Applications.
 2. Open FloatSub. macOS will say it cannot verify the app, because FloatSub is not notarized by Apple. Close the message.
-3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Apple explains this step in [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac).
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. macOS asks once more: confirm that you want to open FloatSub, then use Touch ID or your password. You only do this once for each download. Apple explains this step in [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac).
 
 You can also [build it from source](DEVELOPMENT.md) with one command.
 

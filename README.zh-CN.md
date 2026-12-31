@@ -23,7 +23,7 @@
 
 1. [下载 FloatSub.zip](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip)，解压后把 FloatSub 移到“应用程序”文件夹。
 2. 打开 FloatSub。由于它没有经过 Apple 公证，macOS 会提示无法验证，请先关闭提示。
-3. 打开**系统设置 → 隐私与安全**，向下滚动并点按**仍要打开**。详细说明见 Apple 的[打开来自未知开发者的 Mac App](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
+3. 打开**系统设置 → 隐私与安全**，向下滚动并点按**仍要打开**。macOS 会再问一次：确认要打开 FloatSub，再用触控 ID 或密码验证。每次下载新版本后只需做一次。详细说明见 Apple 的[打开来自未知开发者的 Mac App](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
 
 你也可以用一条命令[从源码构建](DEVELOPMENT.md)（英文）。
 
