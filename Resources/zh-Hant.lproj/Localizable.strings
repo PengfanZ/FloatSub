@@ -50,3 +50,5 @@
 "Could not prepare subtitle text." = "無法準備字幕文字。";
 "Qwen could not decode the subtitle." = "Qwen 無法處理這條字幕。";
 "Invalid translation output." = "翻譯結果無效。";
+"Translate unfinished phrases" = "翻譯未說完的語句";
+"Faster translations can change meaning as more words arrive." = "提前顯示的譯文可能隨下文改變意思。";
