@@ -118,7 +118,7 @@ struct PhraseTests {
         captions.hear("猫", translating: true)
         captions.translate("A cat", complete: true)
         captions.hear("猫です", translating: true)
-        #expect(captions.previous.isEmpty && captions.translation == "A cat")
+        #expect(captions.previous.isEmpty && captions.translation.isEmpty)
         captions.translate("It is a cat", complete: true)
         captions.finish()
         captions.hear("犬", translating: true)

@@ -53,7 +53,7 @@ Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show 
 ## Good to know
 
 - **Speed:** in test clips on an M1 Pro, the first words appeared about 2 to 3 seconds after someone started speaking.
-- **Drafts can be wrong.** While someone is still speaking, the translation is a guess and can even say the opposite. The finished line replaces it after a short pause or four seconds of speech, then moves up and dims when the next one starts.
+- **Translation timing.** By default the original appears as you speak. The translation waits for a pause or four seconds of speech and appears once complete. Enable **Translate unfinished phrases** for earlier translations that may change meaning as more words arrive.
 - **Music and noise** can cause wrong captions, and a busy Mac may skip lines.
 - **Some video will not work.** Protected (DRM) video, exclusive full screen and some Spaces may block the audio or the captions. Try a normal window first.
 - **All sound is included.** FloatSub hears every app, including calls. Start it only when you want captions for what is playing.

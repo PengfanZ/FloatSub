@@ -61,7 +61,7 @@ final class Session: ObservableObject {
         }
     }
 
-    func start(source: CaptionLanguage?, target: CaptionLanguage?) {
+    func start(source: CaptionLanguage?, target: CaptionLanguage?, translateDrafts: Bool) {
         guard !busy else { return }
         hide()
         busy = true
@@ -103,15 +103,18 @@ final class Session: ObservableObject {
                         if source == nil && clip.finished {
                             status = "Detected · \(shownName(line.language))"
                         }
-                        // Given half a sentence, the translator tends to repeat earlier lines, so drafts get no context.
-                        var context = clip.finished ? dialogue : Dialogue()
-                        let prompt = context.prompt(for: line.text, source: line.language, target: target)
-                        if clip.finished { dialogue = context }
-                        update { $0.hear(line.text, translating: prompt != nil) }
+                        let action = dialogue.action(for: line.text, source: line.language, target: target,
+                                                     finished: clip.finished, translateDrafts: translateDrafts)
+                        update { $0.hear(line.text, translating: action != .original) }
                         showingDraft = !clip.finished
-                        if let prompt {
+                        if case .translate(let prompt) = action {
                             for try await translation in models.translate(prompt, unless: outdated) {
-                                update { $0.translate(translation.text, complete: translation.complete) }
+                                try Task.checkCancellation()
+                                guard !outdated() else { break }
+                                // A partial translation can invert a sentence before its last token.
+                                if translateDrafts || translation.complete {
+                                    update { $0.translate(translation.text, complete: translation.complete) }
+                                }
                             }
                             try Task.checkCancellation()
                         }
@@ -233,6 +236,7 @@ struct Controls: View {
     @ObservedObject var session: Session
     @AppStorage("preloadModels") var preloadModels = false
     @AppStorage("spokenLanguage") var spokenCode = "ja"
+    @AppStorage("translateDrafts") var translateDrafts = false
     @AppStorage("subtitleLanguage") var subtitleCode = CaptionLanguage.firstSubtitles(for: Locale.preferredLanguages)
     private var spoken: CaptionLanguage? { CaptionLanguage.spoken.first { $0.id == spokenCode } }
     private var target: CaptionLanguage? { CaptionLanguage.subtitles.first { $0.id == subtitleCode } }
@@ -270,7 +274,7 @@ struct Controls: View {
                 Link("Open Privacy Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
             }
             Button {
-                if session.busy { session.stop() } else { session.start(source: spoken, target: target) }
+                if session.busy { session.stop() } else { session.start(source: spoken, target: target, translateDrafts: translateDrafts) }
             } label: {
                 Text(session.busy ? "Stop" : "Start captions").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.stopping)
@@ -278,6 +282,9 @@ struct Controls: View {
             Toggle("Load saved models at launch", isOn: $preloadModels)
                 .help("Uses several GB of memory. Audio capture waits for Start.")
             Toggle("Show original above translation", isOn: $bilingual)
+            Toggle("Translate unfinished phrases", isOn: $translateDrafts)
+                .disabled(session.busy || target == nil || spoken?.id == target?.id)
+                .help("Faster translations can change meaning as more words arrive.")
             Slider(value: $size, in: 18...46, step: 1) { Text("Text size") }
             Slider(value: $opacity, in: 0...1) { Text("Background") }
             Button(session.preview ? "Finish positioning" : "Preview and position") {
