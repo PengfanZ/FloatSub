@@ -25,9 +25,12 @@ struct LanguageDetectionTests {
         #expect(second.count == 1)
     }
 
-    @Test func acceptsHighConfidenceEarly() {
-        var d = LanguageDetection()
+    @Test func oneSecondIsNotEnoughWithoutHistory() {
+        var d = LanguageDetection(seed: "en")
         _ = play(1.1, speech: true, into: &d)
+        #expect(d.hear(("ja", 0.99)) == nil)
+        #expect(d.uncertain)
+        _ = play(1, speech: true, into: &d)
         #expect(d.hear(("ja", 0.90)) == "ja")
         #expect(d.language == "ja")
         #expect(!d.uncertain)
@@ -35,46 +38,80 @@ struct LanguageDetectionTests {
 
     @Test func acceptsAtExactThreshold() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        #expect(d.hear(("zh", 0.88)) == "zh")
+        _ = play(2.1, speech: true, into: &d)
+        #expect(d.hear(("zh", 0.65)) == "zh")
         #expect(d.language == "zh")
     }
 
     @Test func rejectsJustBelowThreshold() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        #expect(d.hear(("zh", 0.87)) == nil)
+        _ = play(2.1, speech: true, into: &d)
+        #expect(d.hear(("zh", 0.64)) == nil)
         #expect(d.language == nil)
     }
 
-    @Test func twoConsistentGuessesSwitchLanguage() {
+    /// Plays one phrase with a check after 1 s, or after 1 and 2 s, then a pause.
+    private func phrase(_ guesses: (String, Float)..., into d: inout LanguageDetection) -> [String?] {
+        let heard = guesses.map { guess in
+            #expect(play(1.02, speech: true, into: &d).count == 1)
+            return d.hear((language: guess.0, probability: guess.1))
+        }
+        _ = play(0.3, speech: false, into: &d)
+        return heard
+    }
+
+    @Test func twoChecksOfOnePhraseSwitchLanguage() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.95))
-        // Now active language is ja. Two consistent "es" guesses should switch.
-        _ = play(1, speech: true, into: &d)
-        #expect(d.hear(("es", 0.45)) == nil)
-        _ = play(1, speech: true, into: &d)
-        #expect(d.hear(("es", 0.45)) == "es")
-        #expect(d.language == "es")
+        d.restore("ja")
+        #expect(phrase(("es", 0.70), ("es", 0.85), into: &d) == [nil, "es"])
+    }
+
+    @Test func nearCertainCheckSwitchesAfterTwoSeconds() {
+        var d = LanguageDetection()
+        d.restore("ja")
+        #expect(phrase(("es", 0.99), into: &d) == [nil])
+        d.restore("ja")
+        #expect(phrase(("fr", 0.30), ("es", 0.95), into: &d) == [nil, "es"])
+    }
+
+    @Test func phrasesThatAgreeSwitchLanguage() {
+        var d = LanguageDetection()
+        d.restore("ja")
+        #expect(phrase(("es", 0.60), into: &d) == [nil])
+        #expect(phrase(("es", 0.60), into: &d) == [nil])
+        #expect(phrase(("es", 0.60), into: &d) == ["es"])
+    }
+
+    /// Checks of one phrase hear the same words again, so they are not separate evidence.
+    @Test func onePhraseCountsOnce() {
+        var d = LanguageDetection()
+        d.restore("ja")
+        #expect(phrase(("es", 0.60), ("es", 0.60), into: &d) == [nil, nil])
+        #expect(phrase(("es", 0.60), into: &d) == [nil])
+        #expect(d.language == "ja")
+    }
+
+    @Test func hearingTheActiveLanguageClearsTheRival() {
+        var d = LanguageDetection()
+        d.restore("ja")
+        #expect(phrase(("es", 0.90), into: &d) == [nil])
+        #expect(phrase(("ja", 0.40), into: &d) == [nil])
+        #expect(phrase(("es", 0.90), into: &d) == [nil])
+        #expect(phrase(("fr", 0.90), into: &d) == [nil])
+        #expect(phrase(("es", 0.90), into: &d) == [nil])
+        #expect(d.language == "ja")
     }
 
     @Test func consistentPairMustSumToThreshold() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.95))
-        _ = play(1, speech: true, into: &d)
-        #expect(d.hear(("fr", 0.40)) == nil)
-        _ = play(2, speech: true, into: &d)
-        // 0.40 + 0.40 = 0.80 < 0.85, not enough
-        #expect(d.hear(("fr", 0.40)) == nil)
+        d.restore("ja")
+        #expect(phrase(("fr", 0.70), ("fr", 0.79), into: &d) == [nil, nil])
         #expect(d.language == "ja")
     }
 
     @Test func pauseResetsEvidenceButKeepsLanguage() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         #expect(d.language == "ja")
         // Pause long enough to trigger reset (>= 3584 samples = ~224 ms)
         _ = play(0.3, speech: false, into: &d)
@@ -99,8 +136,7 @@ struct LanguageDetectionTests {
 
     @Test func interruptionBreaksConsistentChain() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         // First "en" guess
         _ = play(1, speech: true, into: &d)
         #expect(d.hear(("en", 0.50)) == nil)
@@ -115,8 +151,7 @@ struct LanguageDetectionTests {
 
     @Test func nilGuessBreaksConsistentChain() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         _ = play(1, speech: true, into: &d)
         #expect(d.hear(("en", 0.50)) == nil)
         _ = play(2, speech: true, into: &d)
@@ -128,8 +163,7 @@ struct LanguageDetectionTests {
 
     @Test func sameLanguageGuessConfirmsDoesNotSwitch() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         _ = play(1, speech: true, into: &d)
         #expect(d.hear(("ja", 0.60)) == nil)
         #expect(d.language == "ja")
@@ -138,8 +172,7 @@ struct LanguageDetectionTests {
 
     @Test func restoreOverridesCurrentLanguage() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         d.restore("en")
         #expect(d.language == "en")
         #expect(!d.uncertain)
@@ -147,8 +180,7 @@ struct LanguageDetectionTests {
 
     @Test func restoreToNilClearsLanguage() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         d.restore(nil)
         #expect(d.language == nil)
         #expect(d.uncertain)
@@ -156,8 +188,7 @@ struct LanguageDetectionTests {
 
     @Test func restoreResetsEvidenceSoNextCheckIsAtOneSecond() {
         var d = LanguageDetection()
-        _ = play(1.1, speech: true, into: &d)
-        _ = d.hear(("ja", 0.90))
+        d.restore("ja")
         d.restore("en")
         #expect(play(0.9, speech: true, into: &d).isEmpty)
         let checks = play(0.2, speech: true, into: &d)
@@ -221,7 +252,7 @@ struct LanguageDetectionTests {
 
     @Test func strongRivalOverridesHistory() {
         var d = LanguageDetection(seed: "en")
-        _ = play(1.1, speech: true, into: &d)
+        _ = play(2.1, speech: true, into: &d)
         #expect(d.hear(("ja", 0.94)) == "ja")
         _ = play(1.1, speech: true, into: &d)
         #expect(d.hear(("en", 0.38)) == nil)
