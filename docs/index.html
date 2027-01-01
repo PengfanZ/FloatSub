@@ -34,7 +34,7 @@
   "inLanguage": "en",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "macOS 14.4 or later",
-  "softwareVersion": "0.3.0",
+  "softwareVersion": "0.3.1",
   "downloadUrl": "https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip",
   "license": "https://github.com/PengfanZ/FloatSub/blob/main/LICENSE",
   "image": "https://pengfanz.github.io/FloatSub/media/preview-en.jpg",
@@ -71,7 +71,7 @@
       <video id="demo" autoplay muted loop playsinline width="1280" height="720" poster="media/poster-en.webp" aria-label="FloatSub showing live English subtitles over a video with Japanese speech">
         <source src="media/demo-en.mp4" type="video/mp4">
       </video>
-      <figcaption>TinyASR on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.</figcaption>
+      <figcaption>Auto-detect on an M1 Pro with Japanese remembered from the last session, shown with the original caption timing. The speech is a computer voice and the video is a drawing.</figcaption>
       <button class="demo-toggle" id="demo-toggle" data-pause="Pause demo" data-play="Play demo">Pause demo</button>
     </figure>
     <script>
@@ -97,7 +97,7 @@
         <video controls playsinline preload="none" width="1280" height="628" poster="media/film-demo-poster.webp" aria-label="FloatSub showing live Simplified Chinese subtitles over a film with English dialogue">
           <source src="media/film-demo.mp4" type="video/mp4">
         </video>
-        <figcaption>TinyASR replay on an M1 Pro, with the original audio and measured caption timing. Film: <a href="https://mango.blender.org/">Tears of Steel</a>, (CC) Blender Foundation | mango.blender.org, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt with subtitles added.</figcaption>
+        <figcaption>Replay on an M1 Pro, with the original audio and measured caption timing, using Auto-detect with English remembered from the last session. Film: <a href="https://mango.blender.org/">Tears of Steel</a>, (CC) Blender Foundation | mango.blender.org, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt with subtitles added.</figcaption>
       </figure>
     </div>
   </section>
@@ -153,7 +153,7 @@
           <li>Open FloatSub. macOS will say it cannot verify the app, because FloatSub is not notarized by Apple. Close the message, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. macOS asks once more: confirm that you want to open FloatSub, then use Touch ID or your password. You only do this once for each download. <a href="https://support.apple.com/guide/mac-help/mh40616/mac">Apple explains this step</a>.</li>
           <li>Click the captions bubble in the menu bar. Choose the <strong>Audio</strong> language spoken in the video and the <strong>Subtitles</strong> language you want to read.</li>
           <li>Click <strong>Preview and position</strong> and drag the sample over your player, then click <strong>Finish positioning</strong>.</li>
-          <li>Click <strong>Start captions</strong> and allow access when macOS asks. FloatSub downloads the speech pack for the language you choose. Auto-detect listens to a few seconds of speech first.</li>
+          <li>Click <strong>Start captions</strong> and allow access when macOS asks. FloatSub downloads the speech pack for the language you choose. Auto-detect listens to a few seconds of speech first, then remembers the language for next time.</li>
         </ol>
         <img src="media/menu.webp" width="736" height="1024" loading="lazy" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
       </div>

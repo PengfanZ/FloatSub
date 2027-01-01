@@ -56,7 +56,7 @@ For a different pair, append the audio and subtitle codes. For example, use `"$a
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 
-To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en`. Use `auto` instead of `ja` to include language detection, which needs at least 2 seconds of speech. Only the supplied file is read. This diagnostic never opens the audio tap.
+To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en`. Use `auto` instead of `ja` to include language detection. It starts without a last language unless you set `FLOATSUB_SEED_LANGUAGE=ja`, and it never changes the one saved by the app. Only the supplied file is read. This diagnostic never opens the audio tap.
 
 For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
 
@@ -64,11 +64,24 @@ For system audio, run `open -n dist/FloatSub.app --args --check-capture` and pla
 
 All speech streams through TinyASR for drafts and finals. TinyASR needs to know the language, so Auto-detect asks `tinylid` first. `LanguageDetection` holds the rule:
 
-- Check after 2, 4 and 8 seconds of speech. Accept an answer of at least 80%, or the best guess at 8 seconds.
-- Then check every 4 seconds of speech. Change the language once two or more checks in a row name the same other one and their confidence adds up to 100%. Adding it up matters because it can swing widely between checks of the same speech. This made no wrong change in 140 minutes of the recordings below, or with film background 5 dB below the speech.
-- Keep the latest 12 seconds of sound while detecting or loading a pack, then decode it, so the opening words are not lost.
+- Check each phrase after 1, 2 and 4 seconds of speech. Never rely on 1 second alone, because `tinylid` is often wrong that early.
+- First choice: accept the language of the last session at 30% after 1 second. Accept any other at 65% after 2 seconds, or the best guess at 4.
+- Change: it takes one check of at least 95% after 2 seconds, two checks of a phrase that add up to 150%, or agreement with the phrases just before it that adds up to 130%. Each earlier phrase counts once, because its checks hear the same words again.
 
-On 803 real recordings with detectable speech in 19 languages (FLEURS and VoxLingua107), `tinylid` was right 91% of the time after 2 seconds of speech and 98.5% after 4. The first rule was right on 724 of the 726 clips it decided. Cantonese is the weakest: 15 of 20 after 4 seconds.
+Auto-detect remembers the last language in the app's settings and starts decoding with that speech pack at once, if it is cached. Nothing is shown until `tinylid` agrees. `TinyStream` keeps the latest 12 seconds of sound. If the guess was wrong, or the language changes, it decodes the unfinished part again with the right pack, so the opening words are not lost.
+
+`tinylid` was right on 91% of 803 real recordings in 19 languages (FLEURS and VoxLingua107) after 2 seconds of speech, and on 98.5% after 4. Cantonese is the weakest: 15 of 20 after 4 seconds. The rule on those recordings:
+
+| | 0.3.0 | 0.3.1 |
+| --- | ---: | ---: |
+| First choice right, no last language | 712 of 717 | 754 of 770 |
+| First choice right, last language the same | | 777 of 791 |
+| Wrong changes in 140 minutes of one language at a time | 0 | 4 |
+| The same with film background 5 dB below the speech | 2 | 2 |
+| Real changes found, of 90 | 89 | 88 |
+| Median time to find them | 10.1 s | 4.6 s |
+
+Test a new rule on long single-language speech as well as on changes. An earlier version changed on one sure check after 1 second. It looked better on short scripted clips, but made 20 wrong changes in the same 140 minutes.
 
 The app downloads TinyASR packs and `tinylid` from a pinned GitHub commit and verifies their SHA-256 digests before caching. All modes use Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps the translation model in memory for the next session, including language changes. Quit to free the memory.
 

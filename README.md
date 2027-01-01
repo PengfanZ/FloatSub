@@ -8,13 +8,13 @@
 
 ![FloatSub showing live English subtitles over a video with Japanese speech](docs/media/demo-en.gif)
 
-*TinyASR on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.*
+*Auto-detect on an M1 Pro with Japanese remembered from the last session, shown with the original caption timing. The speech is a computer voice and the video is a drawing.*
 
 ### On a real film
 
 [![FloatSub showing live Simplified Chinese subtitles over a film with English dialogue](docs/media/film-demo-play.webp)](https://pengfanz.github.io/FloatSub/#film)
 
-*[Watch the 20-second clip with sound](https://pengfanz.github.io/FloatSub/#film). FloatSub's live subtitles are at the bottom and the film's own Chinese subtitles are at the top. TinyASR replay on an M1 Pro with measured caption timing. Film: [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Excerpt with subtitles added.*
+*[Watch the 20-second clip with sound](https://pengfanz.github.io/FloatSub/#film). FloatSub's live subtitles are at the bottom and the film's own Chinese subtitles are at the top. Replay on an M1 Pro with measured caption timing, using Auto-detect with English remembered from the last session. Film: [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Excerpt with subtitles added.*
 
 ## Features
 
@@ -43,7 +43,7 @@ FloatSub needs about 2.5 GB of disk space for its models and several GB of memor
 2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read. Subtitles start in your Mac's language.
 3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
 4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
-5. FloatSub downloads the speech pack for your language (about 30–40 MB) and reuses any existing translation model. Auto-detect first listens to a few seconds of speech, then downloads the pack for the language it hears.
+5. FloatSub downloads the speech pack for your language (about 30–40 MB) and reuses any existing translation model. Auto-detect first listens to a few seconds of speech, then downloads the pack for the language it hears. It remembers that language, so it starts sooner next time.
 6. Play your video in a normal window. Click **Stop** before changing languages.
 
 For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
@@ -54,7 +54,7 @@ The menu follows your Mac's language and comes in English, Simplified Chinese an
 
 Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish and Turkish. Ukrainian is also available as a subtitle language.
 
-Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language starts sooner than auto-detect and works better for short lines, music and accents. Auto-detect is least sure of Cantonese, so choose that one yourself.
+Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language works better than auto-detect for short lines, music and accents, and starts sooner when the language is new. Auto-detect is least sure of Cantonese, so choose that one yourself.
 
 ## Good to know
 

@@ -31,8 +31,15 @@ actor Models {
         if translate { try await prepare(status: status) }
         if preload { return nil }
         if let decoder { return TinyStream(decoder) }
+        let replay = CommandLine.arguments.contains("--replay-file")
+        let seed = replay ? Self.replaySeed
+                          : UserDefaults.standard.string(forKey: "lastSpeechLanguage")
+        var speculative: TinyDecoder?
+        if let seed, CaptionLanguage.spoken.contains(where: { $0.id == seed }) {
+            speculative = try? await TinyAssets.load(seed, cachedOnly: true)
+        }
         return detector.map {
-            TinyStream($0) { language in
+            TinyStream($0, speculative: speculative, remember: !replay) { language in
                 await status("Preparing TinyASR…")
                 return try await TinyAssets.load(language)
             }

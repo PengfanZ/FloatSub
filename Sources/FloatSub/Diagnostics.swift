@@ -147,3 +147,8 @@ extension Session {
         }
     }
 }
+
+extension Models {
+    /// File replay uses isolated history so measuring a wrong guess cannot affect live captions.
+    static var replaySeed: String? { ProcessInfo.processInfo.environment["FLOATSUB_SEED_LANGUAGE"] }
+}
