@@ -5,16 +5,16 @@ public struct LanguageDetection {
     private static let checks = [32000, 64000, 128000]
     private static let later = 64000
     private static let sure: Float = 0.8
-    /// Enough to change the language when two checks in a row agree.
-    private static let likely: Float = 0.5
+    /// Total confidence of the checks in a row that it takes to change the language.
+    private static let agreed: Float = 1
 
     public private(set) var language: String?
     private var audio = [Float]()
     private var voiced = 0
     private var quiet = 0
     private var check = 0
-    /// Another language, heard in the latest check.
-    private var rival: String?
+    /// Another language, heard in the latest checks, and their total confidence.
+    private var rival: (language: String, probability: Float)?
 
     public init() {}
 
@@ -49,10 +49,18 @@ public struct LanguageDetection {
             }
         } else {
             restart()
+            guard guess.language != language else {
+                rival = nil
+                return nil
+            }
             // One wrong check must not interrupt the captions.
-            let agreed = rival == guess.language
-            rival = guess.probability >= Self.likely && guess.language != language ? guess.language : nil
-            guard agreed, rival != nil else { return nil }
+            guard let heard = rival, heard.language == guess.language else {
+                rival = guess
+                return nil
+            }
+            let total = heard.probability + guess.probability
+            rival?.probability = total
+            guard total >= Self.agreed else { return nil }
         }
         language = guess.language
         rival = nil

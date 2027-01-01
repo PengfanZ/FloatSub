@@ -65,7 +65,7 @@ For system audio, run `open -n dist/FloatSub.app --args --check-capture` and pla
 All speech streams through TinyASR for drafts and finals. TinyASR needs to know the language, so Auto-detect asks `tinylid` first. `LanguageDetection` holds the rule:
 
 - Check after 2, 4 and 8 seconds of speech. Accept an answer of at least 80%, or the best guess at 8 seconds.
-- Then check every 4 seconds of speech. Change the language after two checks in a row agree on another one with at least 50%. This made no wrong change in 140 minutes of the recordings below, or with film background 5 dB below the speech.
+- Then check every 4 seconds of speech. Change the language once two or more checks in a row name the same other one and their confidence adds up to 100%. Adding it up matters because it can swing widely between checks of the same speech. This made no wrong change in 140 minutes of the recordings below, or with film background 5 dB below the speech.
 - Keep the latest 12 seconds of sound while detecting or loading a pack, then decode it, so the opening words are not lost.
 
 On 803 real recordings with detectable speech in 19 languages (FLEURS and VoxLingua107), `tinylid` was right 91% of the time after 2 seconds of speech and 98.5% after 4. The first rule was right on 724 of the 726 clips it decided. Cantonese is the weakest: 15 of 20 after 4 seconds.

@@ -55,7 +55,7 @@ struct LanguageDetectionTests {
         #expect(play(0.2, speech: true, into: &detection).first?.count == 32256)
     }
 
-    @Test func switchesOnlyAfterTwoLikelyChecksInARow() {
+    @Test func switchesWhenChecksInARowAddUpToCertainty() {
         var detection = LanguageDetection()
         func check(_ guess: (String, Float)?) -> String? {
             #expect(play(4, speech: true, into: &detection).count == 1)
@@ -63,16 +63,18 @@ struct LanguageDetectionTests {
         }
         _ = play(2, speech: true, into: &detection)
         #expect(detection.hear(("ja", 0.9)) == "ja")
-        for interruption in [("ja", 0.9), ("en", 0.49), ("fr", 0.49), nil] as [(String, Float)?] {
-            #expect(check(("en", 0.9)) == nil)
+        // One check is never enough, and another language or silence starts the count again.
+        for interruption in [("ja", 0.3), ("fr", 0.3), nil] as [(String, Float)?] {
+            #expect(check(("en", 1)) == nil)
             #expect(check(interruption) == nil)
         }
-        #expect(check(("en", 0.9)) == nil)
-        #expect(check(("fr", 0.5)) == nil)
         #expect(detection.language == "ja")
-        #expect(check(("fr", 0.5)) == "fr")
-        #expect(detection.language == "fr")
-        #expect(check(("fr", 0.9)) == nil)
+        // Confidence swings between checks of the same speech.
+        #expect(check(("es", 0.25)) == nil)
+        #expect(check(("es", 0.5)) == nil)
+        #expect(check(("es", 0.25)) == "es")
+        #expect(detection.language == "es")
+        #expect(check(("es", 0.9)) == nil)
     }
 
     @Test func laterChecksHearOnlyRecentSpeech() {
