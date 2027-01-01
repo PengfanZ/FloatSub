@@ -1,77 +1,75 @@
-/// Decides when Auto-detect has heard enough speech to choose a language, or to change it.
-/// On real recordings the detector was unreliable after 1 s of speech and dependable after 2 to 4 s.
+/// Check early, then require stronger evidence for replacing an active decoder.
+/// Audio is 16 kHz, mono. Pause boundaries reset the evidence for the next speaker.
 public struct LanguageDetection {
-    /// After 2, 4 and 8 s of speech at 16 kHz. The last check takes the best guess.
-    private static let checks = [32000, 64000, 128000]
-    private static let later = 64000
-    private static let sure: Float = 0.8
-    /// Total confidence of the checks in a row that it takes to change the language.
-    private static let agreed: Float = 1
-
     public private(set) var language: String?
     private var audio = [Float]()
-    private var voiced = 0
-    private var quiet = 0
-    private var check = 0
-    /// Another language, heard in the latest checks, and their total confidence.
-    private var rival: (language: String, probability: Float)?
+    private var voiced = 0, quiet = 0, nextCheck = 16000
+    private var last: (language: String, probability: Float)?
+    private var seed: String?
+    public private(set) var uncertain = true
+    public init(seed: String? = nil) { self.seed = seed }
 
-    public init() {}
-
-    /// Returns the speech so far when it is time to identify it. Pass the answer to `hear`.
     public mutating func append(_ frame: [Float], speech: Bool) -> [Float]? {
-        audio += frame
-        guard speech else {
+        if speech {
+            quiet = 0
+            voiced += frame.count
+        } else {
             quiet += frame.count
-            // Shorten pauses to 640 ms, so silence and music never pile up.
-            if quiet > 10240 {
-                let end = audio.count - 5120
-                audio.removeSubrange(end - frame.count..<end)
+            if quiet >= 3584 && voiced > 0 {
+                if language != nil {
+                    restart()
+                    uncertain = false
+                }
             }
-            return nil
+            if quiet > 5120 { return nil }
         }
-        quiet = 0
-        voiced += frame.count
-        return voiced >= (language == nil ? Self.checks[check] : Self.later) ? audio : nil
+        audio += frame
+        guard speech, voiced >= nextCheck else { return nil }
+        nextCheck *= 2
+        return audio
     }
 
-    /// Takes the most likely language, or nil if there was no speech. Returns a newly chosen language.
     public mutating func hear(_ guess: (language: String, probability: Float)?) -> String? {
         guard let guess else {
-            rival = nil
-            restart()
+            last = nil
+            if voiced >= 64000 { restart() }
             return nil
         }
-        if language == nil {
-            guard guess.probability >= Self.sure || check == Self.checks.count - 1 else {
-                check += 1
-                return nil
-            }
-        } else {
-            restart()
-            guard guess.language != language else {
-                rival = nil
-                return nil
-            }
-            // One wrong check must not interrupt the captions.
-            guard let heard = rival, heard.language == guess.language else {
-                rival = guess
-                return nil
-            }
-            let total = heard.probability + guess.probability
-            rival?.probability = total
-            guard total >= Self.agreed else { return nil }
+        let agrees = last?.language == guess.language
+        let strong = guess.probability >= 0.88
+        let consistent = agrees && guess.probability + (last?.probability ?? 0) >= 0.85
+        last = guess
+        if guess.language == language {
+            uncertain = false
+            if voiced >= 64000 { restart() }
+            return nil
         }
+        let supportedSeed = guess.language == seed && guess.probability >= 0.30
+        let initial = language == nil && (supportedSeed ||
+            (voiced >= 32000 && guess.probability >= 0.65) || voiced >= 64000)
+        uncertain = language == nil || guess.probability > 0.25
+        guard strong || consistent || initial else {
+            if voiced >= 64000 { restart() }
+            return nil
+        }
+        seed = nil
         language = guess.language
-        rival = nil
+        uncertain = false
         restart()
-        return language
+        return guess.language
+    }
+
+    public mutating func restore(_ old: String?) {
+        language = old
+        uncertain = old == nil
+        restart()
+        seed = nil
     }
 
     private mutating func restart() {
-        audio = []
         voiced = 0
-        quiet = 0
-        check = 0
+        audio = []
+        nextCheck = 16000
+        last = nil
     }
 }

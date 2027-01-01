@@ -3,7 +3,7 @@ import CaptionCore
 import os
 
 /// Detector frames arrive serially. Decode off the tap thread and drop superseded drafts.
-/// Auto-detect holds the sound while it identifies the language and loads its pack, then decodes it.
+/// Auto-detect can decode speculatively. Only publish after the language check.
 final class TinyStream: @unchecked Sendable {
     typealias Load = @Sendable (_ language: String) async throws -> TinyDecoder
     private struct Queue {
@@ -23,7 +23,7 @@ final class TinyStream: @unchecked Sendable {
     private let auto: (detector: LanguageDetector, load: Load)?
     private var detection = LanguageDetection()
     private var loading = false, draining = false
-    /// The latest 12 s, waiting for a decoder.
+    /// Keep 11–12 s while loading. Trim in batches to avoid a shift on every silent frame.
     private var held = [(frame: [Float], speech: Bool)]()
 
     init(_ decoder: TinyDecoder) {
@@ -31,7 +31,16 @@ final class TinyStream: @unchecked Sendable {
         auto = nil
     }
 
-    init(_ detector: LanguageDetector, load: @escaping Load) {
+    private var remember = false
+    /// Before the first confirmation, retain complete phrases in case the seed is wrong.
+    /// Once confirmed, replay only the current unfinished phrase on a language switch.
+    private var lastBoundary = 0
+    private var pending = [(samples: [Float], text: String)]()
+    private var replay = [(frame: [Float], speech: Bool)]()
+    init(_ detector: LanguageDetector, speculative: TinyDecoder?, remember: Bool, load: @escaping Load) {
+        decoder = speculative
+        detection = LanguageDetection(seed: speculative?.language)
+        self.remember = remember
         auto = (detector, load)
     }
 
@@ -42,7 +51,7 @@ final class TinyStream: @unchecked Sendable {
                 identify(frame, speech: speech)
                 if let decoder { return try process(frame, speech: speech, with: decoder) }
                 held.append((frame, speech))
-                if held.count > 375 { held.removeFirst() }
+                if held.count > 375 { held.removeFirst(32) }
             } catch { stop(error) }
         }
     }
@@ -50,6 +59,15 @@ final class TinyStream: @unchecked Sendable {
     private func identify(_ frame: [Float], speech: Bool) {
         guard let auto, !loading, let audio = detection.append(frame, speech: speech),
               let language = detection.hear(auto.detector.identify(audio)) else { return }
+        if language == decoder?.language {
+            save(language)
+            for line in pending { publish(line.samples, line.text, language) }
+            replay.removeFirst(min(lastBoundary, replay.count))
+            pending.removeAll()
+            return
+        }
+        if decoder != nil { held = replay }
+        pending.removeAll()
         loading = true
         let current = decoder
         decoder = nil
@@ -59,14 +77,24 @@ final class TinyStream: @unchecked Sendable {
             $0.loading = Task { [self] in
                 do {
                     let next = try await auto.load(language)
-                    worker.async { self.begin(next) }
+                    worker.async {
+                        self.begin(next)
+                        self.save(next.language)
+                    }
                 } catch {
                     // Without the new pack, perhaps offline, keep captioning with the old one.
                     guard let current, !Task.isCancelled else { return stop(error) }
-                    worker.async { self.begin(current) }
+                    worker.async {
+                        self.detection.restore(current.language)
+                        self.begin(current)
+                    }
                 }
             }
         }
+    }
+
+    private func save(_ language: String) {
+        if remember && !queue.withLock({ $0.stopped }) { UserDefaults.standard.set(language, forKey: "lastSpeechLanguage") }
     }
 
     /// Decode what was said while the pack was loading, faster than it was spoken.
@@ -74,6 +102,7 @@ final class TinyStream: @unchecked Sendable {
         guard !queue.withLock({ $0.stopped }) else { return }
         decoder = next
         loading = false
+        replay = []
         phrases = Phrases()
         voiced = 0
         quiet = 0
@@ -89,6 +118,15 @@ final class TinyStream: @unchecked Sendable {
     }
 
     private func process(_ frame: [Float], speech: Bool, with decoder: TinyDecoder) throws {
+        let speculative = auto != nil && detection.language == nil
+        // Keep the lead-in before speech. Dropping it can clip the first syllable on replay.
+        if auto != nil {
+            replay.append((frame, speech))
+            if replay.count > 375 {
+                replay.removeFirst(32)
+                lastBoundary = max(0, lastBoundary - 32)
+            }
+        }
         let line = phrases.append(frame, speech: speech)
         if speech { voiced += frame.count; quiet = 0 } else { quiet += frame.count }
         recent = Array((recent + frame).suffix(2560))
@@ -97,14 +135,22 @@ final class TinyStream: @unchecked Sendable {
         if ended {
             if let line {
                 let final = decoder.finish()
-                publish(line, Phrases.isPlausible(final, for: line) ? final : "", decoder.language)
+                let text = Phrases.isPlausible(final, for: line) ? final : ""
+                if speculative {
+                    if pending.count == 2 { pending.removeFirst() }
+                    pending.append((line, text))
+                    lastBoundary = replay.count
+                } else {
+                    publish(line, text, decoder.language)
+                }
             }
+            if !speculative { replay.removeAll() }
             try decoder.reset()
             offered = ""
             voiced = 0
             quiet = min(quiet, 2560)
             if quiet > 0 { _ = decoder.push(Array(recent.suffix(quiet))) }
-        } else if voiced > 0 {
+        } else if voiced > 0 && (auto == nil || !detection.uncertain) {
             let text = partial.replacingOccurrences(of: "...", with: "")
             let key = text.lowercased().filter { $0.isLetter || $0.isNumber }
             guard key.count > 1, key != offered else { return }
