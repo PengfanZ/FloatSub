@@ -33,7 +33,7 @@
 
 You can also [build it from source](DEVELOPMENT.md) with one command.
 
-FloatSub needs about 3 GB of disk space for its models and several GB of memory while running. It was tested on an M1 Pro with 16 GB.
+FloatSub needs about 2.5 GB of disk space for its models and several GB of memory while running. It was tested on an M1 Pro with 16 GB.
 
 ## First use
 
@@ -43,7 +43,7 @@ FloatSub needs about 3 GB of disk space for its models and several GB of memory 
 2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read. Subtitles start in your Mac's language.
 3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
 4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
-5. FloatSub downloads the speech pack for your language (about 30–40 MB) and reuses any existing translation model. Auto-detect uses a larger multilingual model.
+5. FloatSub downloads the speech pack for your language (about 30–40 MB) and reuses any existing translation model. Auto-detect first listens to a few seconds of speech, then downloads the pack for the language it hears.
 6. Play your video in a normal window. Click **Stop** before changing languages.
 
 For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
@@ -54,7 +54,7 @@ The menu follows your Mac's language and comes in English, Simplified Chinese an
 
 Japanese, English, Chinese, Korean, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Arabic, Hindi, Indonesian, Vietnamese, Thai, Dutch, Polish and Turkish. Ukrainian is also available as a subtitle language.
 
-Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language works better than auto-detect for short lines, music and accents.
+Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show the speech without translating it. Accuracy varies by language and recording. A fixed audio language starts sooner than auto-detect and works better for short lines, music and accents. Auto-detect is least sure of Cantonese, so choose that one yourself.
 
 ## Good to know
 
@@ -71,4 +71,4 @@ Found a problem or want the menu in your language? [Open an issue](https://githu
 
 ## License
 
-FloatSub is free under the [MIT license](LICENSE). It is built with [Silero VAD](https://github.com/snakers4/silero-vad), [MLX](https://github.com/ml-explore/mlx) and [llama.cpp](https://github.com/ggml-org/llama.cpp), using [TinyASR](https://github.com/dkaraush/tinyasr) and Qwen3-ASR 0.6B for speech recognition and Qwen3 4B for translation. Libraries and models keep their own licenses. See [DEVELOPMENT.md](DEVELOPMENT.md) to build, test or change it.
+FloatSub is free under the [MIT license](LICENSE). It is built with [Silero VAD](https://github.com/snakers4/silero-vad) and [llama.cpp](https://github.com/ggml-org/llama.cpp), using [TinyASR](https://github.com/dkaraush/tinyasr) for speech recognition and language detection and Qwen3 4B for translation. Libraries and models keep their own licenses. See [DEVELOPMENT.md](DEVELOPMENT.md) to build, test or change it.

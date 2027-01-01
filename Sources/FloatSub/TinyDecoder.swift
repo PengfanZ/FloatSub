@@ -1,7 +1,8 @@
 import Foundation
 import TinyASR
 
-final class TinyDecoder {
+/// Not safe to share. TinyStream uses it on one queue after loading.
+final class TinyDecoder: @unchecked Sendable {
     private let models: OpaquePointer
     private var session: OpaquePointer
     let language: String

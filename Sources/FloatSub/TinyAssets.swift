@@ -6,6 +6,7 @@ enum TinyAssets {
     private static let revision = "388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454"
     private static let folder = URL.applicationSupportDirectory.appending(path: "FloatSub/TinyASR")
     private static let vad = "silero_vad.onnx"
+    private static let identifier = "tinylid.bin"
     // Check the uncompressed file before committing it to the offline cache.
     private static let hashes = [
         "en-ru-uk.tzf": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
@@ -23,16 +24,25 @@ enum TinyAssets {
         "nl-sv-no-da-is-af.tzf": "e1e95c3cee91f2c3f812ef772588260b91312858924b791976af831baa1604be",
         "pl-cs-sk.tzf": "85fe86f3c4dd21c290d8e564def1b3c0b45c92590a39f17baf3205d16189ca84",
         "tr-az.tzf": "7026d94521e77c9a85daa14a24a5b255cb27fce9455de2bb4d1c92a3ff2cd3e6",
+        "tinylid.bin": "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc",
         "silero_vad.onnx": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
     ]
 
-    static func load(_ language: String, cachedOnly: Bool) async throws -> TinyDecoder {
+    static func load(_ language: String, cachedOnly: Bool = false) async throws -> TinyDecoder {
         guard let name = SpeechPack.filename(language) else { throw CocoaError(.fileReadUnsupportedScheme) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let model = try await asset(name, cachedOnly: cachedOnly)
         let detector = try await asset(vad, cachedOnly: cachedOnly)
         try Task.checkCancellation()
         return try TinyDecoder(model: model, vad: detector, language: language)
+    }
+
+    static func detector(cachedOnly: Bool = false) async throws -> LanguageDetector {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let model = try await asset(identifier, cachedOnly: cachedOnly)
+        let speech = try await asset(vad, cachedOnly: cachedOnly)
+        try Task.checkCancellation()
+        return try LanguageDetector(model: Data(contentsOf: model), vad: Data(contentsOf: speech))
     }
 
     private static func asset(_ name: String, cachedOnly: Bool) async throws -> URL {

@@ -11,24 +11,17 @@ extension Session {
                   outputs.allSatisfy({ code in code == "original" || CaptionLanguage.subtitles.contains { $0.id == code } })
             else { throw Failure("Unknown audio or subtitle language.") }
             let translate = outputs.contains { $0 != "original" && $0 != input }
-            let clip: [Float]
-            if let file {
-                clip = try readClip(file)
-            } else {
-                clip = try await capturePhrase()
-            }
-            let engine = models
             let start = ContinuousClock.now
-            try await engine.prepare(translation: translate) { print(String(localized: $0)) }
+            if translate { try await models.prepare { print(String(localized: $0)) } }
             print("Models ready after", start.duration(to: .now))
-            if await engine.hasCachedFiles() {
-                let restart = ContinuousClock.now
-                try await engine.prepare(translation: translate) { _ in }
-                print("Reusing loaded models took", restart.duration(to: .now))
-            }
             let recognitionStart = ContinuousClock.now
-            let line = try await engine.recognize(clip, source: input == "auto" ? nil : input)
-            print("Qwen3-ASR took", recognitionStart.duration(to: .now))
+            let line: (text: String, language: String)
+            if let file {
+                line = try await transcribe(readClip(file), source: input == "auto" ? nil : input)
+                print("TinyASR took", recognitionStart.duration(to: .now))
+            } else {
+                line = try await capturePhrase(input)
+            }
             guard !line.text.isEmpty else { throw Failure("No speech recognized.") }
             if file != nil { print(line.language, line.text) }
             for code in outputs {
@@ -37,7 +30,7 @@ extension Session {
                 let translationStart = ContinuousClock.now
                 if let prompt = dialogue.prompt(for: line.text, source: line.language, target: target) {
                     var text = ""
-                    for try await translation in engine.translate(prompt) { text = translation.text }
+                    for try await translation in models.translate(prompt) { text = translation.text }
                     print(code, "took", translationStart.duration(to: .now))
                     guard !text.isEmpty else { throw Failure("Empty translation.") }
                     if file != nil { print(code, text) }
@@ -58,37 +51,14 @@ extension Session {
         }
     }
 
-    /// Replay 10 ms blocks. This measures the first usable source text, excluding model startup,
-    /// translation, rendering and contention from other phrases.
-    func checkDraft(_ file: URL, input: String) async {
-        busy = true
-        stopping = true
-        do {
-            guard input == "auto" || CaptionLanguage.spoken.contains(where: { $0.id == input })
-            else { throw Failure("Unknown audio language.") }
-            let audio = try readClip(file)
-            try await models.prepare(translation: false) { _ in }
-            let capture = Audio()
-            try capture.prepareDetector()
-            let start = ContinuousClock.now
-            for offset in stride(from: 0, to: audio.count, by: 160) {
-                let end = min(offset + 160, audio.count)
-                let deadline = start.advanced(by: .microseconds(end * 1_000_000 / 16000))
-                try await Task.sleep(until: deadline, clock: .continuous)
-                capture.receive(Array(audio[offset..<end]))
-                guard let clip = capture.next() else { continue }
-                if clip.finished { break }
-                let line = try await models.recognize(clip.samples, source: input == "auto" ? nil : input)
-                guard clip.accepts(line.text) else { continue }
-                print("Audio at draft:", end * 1000 / 16000, "ms")
-                print("First source draft after", start.duration(to: .now), line.language, line.text)
-                exit(0)
-            }
-            throw Failure("No usable draft in the first phrase.")
-        } catch {
-            print(error.localizedDescription)
-            exit(1)
-        }
+    /// The whole clip at once. Without a source, the first answer from the language detector counts.
+    private func transcribe(_ clip: [Float], source: String?) async throws -> (text: String, language: String) {
+        var language = source
+        if language == nil { language = try await TinyAssets.detector().identify(clip)?.language }
+        guard let language else { throw Failure("No speech recognized.") }
+        let decoder = try await TinyAssets.load(language)
+        for start in stride(from: 0, to: clip.count, by: 512) { _ = decoder.push(Array(clip[start..<min(start + 512, clip.count)])) }
+        return (decoder.finish(), language)
     }
 
     private func readClip(_ url: URL) throws -> [Float] {
@@ -103,27 +73,26 @@ extension Session {
         return Array(UnsafeBufferPointer(start: samples[0], count: Int(buffer.frameLength)))
     }
 
-    private func capturePhrase() async throws -> [Float] {
+    private func capturePhrase(_ source: String) async throws -> (text: String, language: String) {
         let audio = Audio()
         do {
+            let stream = try await models.session(source: source, translate: false) { _ in }
+            audio.streaming = stream
             try await audio.start()
             print("Listening")
             fflush(stdout)
             let timeout = Task {
                 try await Task.sleep(for: .seconds(12))
-                audio.feed.continuation.finish(throwing: Failure("No speech detected in 12 seconds."))
+                stream?.stop(Failure("No speech detected in 12 seconds."))
             }
             defer { timeout.cancel() }
-            var iterator = audio.feed.stream.makeAsyncIterator()
-            var line: [Float]?
-            while line == nil {
-                guard try await iterator.next() != nil else { throw Failure("Capture ended early.") }
-                while line == nil, let clip = audio.next() { line = clip.finished ? clip.samples : nil }
+            while let line = try await stream?.next() {
+                guard line.clip.finished, !line.text.isEmpty else { continue }
+                await audio.stop()
+                print("Captured", line.clip.samples.count, "samples")
+                return (line.text, line.language)
             }
-            guard let clip = line else { throw Failure("Capture ended early.") }
-            await audio.stop()
-            print("Captured", clip.count, "samples")
-            return clip
+            throw Failure("Capture ended early.")
         } catch {
             await audio.stop()
             throw error
@@ -137,13 +106,14 @@ extension Session {
         busy = true
         stopping = true
         do {
-            guard let source = CaptionLanguage.spoken.first(where: { $0.id == input }),
+            let source = CaptionLanguage.spoken.first { $0.id == input }
+            guard source != nil || input == "auto",
                   let target = CaptionLanguage.subtitles.first(where: { $0.id == output }) else {
                 throw CocoaError(.fileReadInvalidFileName)
             }
             let samples = try readClip(file) + Array(repeating: Float.zero, count: 12800)
             let audio = Audio()
-            audio.streaming = try await models.session(source: input, translate: true) { _ in }
+            audio.streaming = try await models.session(source: source?.id, translate: true) { _ in }
             try audio.prepareDetector()
             var captions = Captions()
             var received = false
@@ -154,7 +124,6 @@ extension Session {
                     audio.receive(Array(samples[end-160..<end]))
                 }
                 audio.streaming?.drain()
-                audio.feed.continuation.finish()
             }
             defer { feeder.cancel() }
             try await present(audio, source: source, target: target, translateDrafts: true) { change in
@@ -165,7 +134,7 @@ extension Session {
                 let elapsed = start.duration(to: .now).components
                 let ms = Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
                 let event: [String: Any] = ["ms": ms, "previous": captions.previous, "source": captions.source,
-                                            "translation": captions.translation]
+                                            "translation": captions.translation, "status": String(localized: self.status)]
                 if let bytes = try? JSONSerialization.data(withJSONObject: event) {
                     print(String(decoding: bytes, as: UTF8.self))
                 }

@@ -6,7 +6,6 @@ public struct Phrases {
     private var voiced = 0
     private var quiet = 0
     private var leadingSilence = 0
-    private var lastDraft = 0
     /// Audio from before detection, past the first 352 ms. It doesn't count toward any limit.
     private var extraLead: Int { max(0, leadingSilence - 5632) }
 
@@ -39,21 +38,6 @@ public struct Phrases {
         return completed
     }
 
-    /// First draft after 320 ms of speech onset, then every 576 ms.
-    /// Retry after 448 ms on a blank line. Reserve the last 416 ms for the final.
-    public mutating func draft(hasRecognizedText: @autoclosure () -> Bool = true) -> [Float]? {
-        guard quiet == 0, voiced >= 3840, samples.count - extraLead <= 57344 else { return nil }
-        let elapsed = samples.count - leadingSilence
-        if lastDraft == 0 {
-            guard elapsed >= 5120 else { return nil }
-        } else {
-            let delta = elapsed - lastDraft
-            guard delta >= 9216 || (delta >= 7168 && !hasRecognizedText()) else { return nil }
-        }
-        lastDraft = elapsed
-        return samples
-    }
-
     /// Reject implausibly long transcriptions of brief sounds.
     public static func isPlausible(_ line: String, for clip: [Float]) -> Bool {
         clip.count > 16000 || line.filter(\.isLetter).count <= 12
@@ -71,43 +55,6 @@ public struct Clip: Equatable, Sendable {
     /// Music often produces a one-letter draft. Wait for more evidence before displaying it.
     public func accepts(_ line: String) -> Bool {
         finished ? !line.isEmpty : line.filter(\.isLetter).count > 1
-    }
-}
-
-/// Audio waiting to be recognized: the newest two finished lines, then the newest draft.
-public struct ClipQueue: Sendable {
-    private var lines = [[Float]]()
-    private var draft: (samples: [Float], queued: ContinuousClock.Instant)?
-
-    public init() {}
-    /// A final invalidates its draft even after it leaves the queue.
-    public private(set) var finishedCount = 0
-    public private(set) var hasRecognizedText = false
-
-    public mutating func recognizedDraft(for generation: Int) {
-        if generation == finishedCount { hasRecognizedText = true }
-    }
-
-    public var hasFinished: Bool { !lines.isEmpty }
-
-    public mutating func update(_ samples: [Float], now: ContinuousClock.Instant = .now) {
-        draft = (samples, now)
-    }
-
-    public mutating func finish(_ samples: [Float]) {
-        finishedCount += 1
-        hasRecognizedText = false
-        draft = nil
-        lines = (lines + [samples]).suffix(2)
-    }
-
-    public mutating func next(now: ContinuousClock.Instant = .now) -> Clip? {
-        if !lines.isEmpty { return Clip(samples: lines.removeFirst(), finished: true) }
-        defer { draft = nil }
-        // If we spent 400 ms waiting, let the next update
-        // take this slot instead of starting recognition on stale audio.
-        guard let draft, draft.queued.duration(to: now) < .milliseconds(400) else { return nil }
-        return Clip(samples: draft.samples, finished: false)
     }
 }
 

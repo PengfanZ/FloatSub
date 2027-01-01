@@ -6,22 +6,15 @@ import llama
 actor Models {
     private let base = URL.applicationSupportDirectory.appending(path: "FloatSub")
     private let filename = "Qwen3-4B-Q4_K_M.gguf"
-    private var recognizer: SpeechModel?
     private var translator: Translator?
-
-    func hasCachedFiles() -> Bool {
-        SpeechModel.cached(at: base.appending(path: SpeechModel.directory)) &&
-            FileManager.default.fileExists(atPath: base.appending(path: filename).path)
-    }
-
     private var preloaded: TinyDecoder?
+    private var detector: LanguageDetector?
 
+    /// A nil source detects the language.
     func session(source: String?, translate: Bool, preload: Bool = false,
-                 status: @Sendable (LocalizedStringResource) async -> Void) async throws -> TinyStream? {
-        if preload {
-            guard !translate || FileManager.default.fileExists(atPath: base.appending(path: filename).path),
-                  source != nil || SpeechModel.cached(at: base.appending(path: SpeechModel.directory))
-            else { throw CocoaError(.fileNoSuchFile) }
+                 status: @escaping @Sendable (LocalizedStringResource) async -> Void) async throws -> TinyStream? {
+        if preload && translate && !FileManager.default.fileExists(atPath: base.appending(path: filename).path) {
+            throw CocoaError(.fileNoSuchFile)
         }
         var decoder: TinyDecoder?
         if let source {
@@ -30,59 +23,50 @@ actor Models {
                 await status("Preparing TinyASR…")
                 decoder = try await TinyAssets.load(source, cachedOnly: preload)
             }
+        } else if detector == nil {
+            await status("Preparing TinyASR…")
+            detector = try await TinyAssets.detector(cachedOnly: preload)
         }
         preloaded = preload ? decoder : nil
-        try await prepare(translation: translate, speech: source == nil, status: status)
-        return preload ? nil : decoder.map(TinyStream.init)
+        if translate { try await prepare(status: status) }
+        if preload { return nil }
+        if let decoder { return TinyStream(decoder) }
+        return detector.map {
+            TinyStream($0) { language in
+                await status("Preparing TinyASR…")
+                return try await TinyAssets.load(language)
+            }
+        }
     }
 
-    func prepare(translation: Bool = true, speech: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {
+    /// Loads the translation model, and downloads it the first time.
+    func prepare(status: @Sendable (LocalizedStringResource) async -> Void) async throws {
+        guard translator == nil else { return }
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        if speech && recognizer == nil {
-            let folder = base.appending(path: SpeechModel.directory)
-            if !SpeechModel.cached(at: folder) {
-                await status("Downloading Qwen3-ASR · 711 MB…")
-                try await SpeechModel.download(to: folder)
+        let file = base.appending(path: filename)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            await status("Downloading Qwen3 · 2.5 GB…")
+            let url = URL(string: "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/" + filename)!
+            let (temp, response) = try await URLSession.shared.download(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw Failure("Qwen download failed. Check the connection and retry.")
             }
-            try Task.checkCancellation()
-            await status("Loading Qwen3-ASR…")
-            let model = try SpeechModel(folder: folder)
-            // Compile the first Metal kernels before starting the capture clock.
-            _ = try model.recognize([Float](repeating: 0, count: 6400), source: "en")
-            recognizer = model
-        }
-        try Task.checkCancellation()
-        if translation && translator == nil {
-            let file = base.appending(path: filename)
-            if !FileManager.default.fileExists(atPath: file.path) {
-                await status("Downloading Qwen3 · 2.5 GB…")
-                let url = URL(string: "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/" + filename)!
-                let (temp, response) = try await URLSession.shared.download(from: url)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                    throw Failure("Qwen download failed. Check the connection and retry.")
-                }
-                await status("Verifying Qwen3…")
-                let handle = try FileHandle(forReadingFrom: temp)
-                defer { try? handle.close() }
-                var hash = SHA256()
-                while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
-                    try Task.checkCancellation()
-                    hash.update(data: chunk)
-                }
-                let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-                guard digest == "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" else {
-                    throw Failure("Incomplete or changed Qwen model. Retry the download.")
-                }
-                try FileManager.default.moveItem(at: temp, to: file)
+            await status("Verifying Qwen3…")
+            let handle = try FileHandle(forReadingFrom: temp)
+            defer { try? handle.close() }
+            var hash = SHA256()
+            while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+                try Task.checkCancellation()
+                hash.update(data: chunk)
             }
-            await status("Loading Qwen3…")
-            translator = try Translator(file)
+            let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+            guard digest == "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" else {
+                throw Failure("Incomplete or changed Qwen model. Retry the download.")
+            }
+            try FileManager.default.moveItem(at: temp, to: file)
         }
-    }
-
-    func recognize(_ clip: [Float], source: String?) async throws -> (text: String, language: String) {
-        guard let recognizer else { throw Failure("Qwen3-ASR unavailable.") }
-        return try recognizer.recognize(clip, source: source)
+        await status("Loading Qwen3…")
+        translator = try Translator(file)
     }
 
     /// The translation as it is written. It ends with a complete one, unless the line became outdated.
@@ -115,7 +99,7 @@ struct Translation: Sendable {
     let complete: Bool
 }
 
-// Serialize the native context independently so Qwen3-ASR can recognize the next clip.
+// Serialize the native context independently of the model actor.
 private actor Translator {
     let model: OpaquePointer
     let context: OpaquePointer

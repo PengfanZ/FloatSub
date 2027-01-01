@@ -18,20 +18,16 @@ struct PhraseTests {
         var p = Phrases()
         for _ in 0..<100 { _ = p.append([Float](repeating: 0, count: 160), speech: false) }
         for _ in 0..<68 { _ = p.append([Float](repeating: 0.1, count: 160), speech: false) }
-        var drafts = [[Float]]()
         var final: [Float]?
         var spoken = 0
         while final == nil, spoken < 500 {
             final = p.append([Float](repeating: 0.2, count: 160), speech: true)
-            if let draft = p.draft() { drafts.append(draft) }
             spoken += 1
         }
-        for clip in drafts + [final ?? []] {
-            #expect(clip.prefix(10880).allSatisfy { $0 == 0.1 } && clip.dropFirst(10880).allSatisfy { $0 == 0.2 })
-        }
+        let clip = final ?? []
+        #expect(clip.prefix(10880).allSatisfy { $0 == 0.1 } && clip.dropFirst(10880).allSatisfy { $0 == 0.2 })
         // The longer start takes nothing from the end of a long line.
         #expect(spoken * 160 >= 64000 - 5632 && spoken * 160 < 64000 - 5632 + 160)
-        #expect(drafts.count == 6)
     }
 
     @Test func briefSoundsStillLookBrief() {
@@ -39,7 +35,6 @@ struct PhraseTests {
         var p = Phrases()
         for _ in 0..<100 { _ = p.append([Float](repeating: 0, count: 160), speech: false) }
         for _ in 0..<32 { _ = p.append([Float](repeating: 0.2, count: 160), speech: true) }
-        #expect(p.draft().map { Phrases.isPlausible(madeUp, for: $0) } == false)
         var final: [Float]?
         for _ in 0..<40 where final == nil { final = p.append([Float](repeating: 0, count: 160), speech: false) }
         #expect(final.map { Phrases.isPlausible(madeUp, for: $0) } == false)
@@ -56,14 +51,15 @@ struct PhraseTests {
         var phrases = Phrases()
         for _ in 0..<250 {
             #expect(phrases.append([Float](repeating: 0.9, count: 512), speech: false) == nil)
-            #expect(phrases.draft() == nil)
         }
     }
 
     @Test func quietVoiceSurvivesLowEnergy() {
         var phrases = Phrases()
         for _ in 0..<10 { _ = phrases.append([Float](repeating: 0.001, count: 512), speech: true) }
-        #expect(phrases.draft()?.count == 5120)
+        var final: [Float]?
+        for _ in 0..<7 { final = phrases.append([Float](repeating: 0, count: 512), speech: false) }
+        #expect(final?.count == 5120 + 3584)
     }
 
     @Test func testLongLinesFromShortNoisesAreRejected() {
@@ -76,51 +72,14 @@ struct PhraseTests {
         }
     }
 
-    @Test func testDraftsUseDetectorFrameCadence() {
+    @Test func theNextPhraseKeepsItsOnset() {
         var p = Phrases()
-        var drafts = [Int]()
-        for _ in 0..<124 {
-            #expect(p.append([Float](repeating: 0.1, count: 512), speech: true) == nil)
-            if let draft = p.draft() { drafts.append(draft.count / 16) }
+        let speech = [Float](repeating: 0.1, count: 160), silence = [Float](repeating: 0, count: 160)
+        for lead in [0, 2560] {
+            for _ in 0..<40 { _ = p.append(speech, speech: true) }
+            for _ in 0..<22 { _ = p.append(silence, speech: false) }
+            #expect(p.append(silence, speech: false)?.count == lead + 6400 + 3680)
         }
-        #expect(drafts == [320, 896, 1472, 2048, 2624, 3200])
-    }
-
-    @Test func testNoDraftsInSilenceOrDuringAPause() {
-        var p = Phrases()
-        let quiet = [Float](repeating: 0, count: 1600)
-        for _ in 0..<30 {
-            _ = p.append(quiet, speech: false)
-            #expect(p.draft() == nil)
-        }
-        for _ in 0..<13 { _ = p.append([Float](repeating: 0.1, count: 1600), speech: true) }
-        _ = p.append(quiet, speech: false)
-        #expect(p.draft() == nil)
-    }
-
-    @Test func testFinishedLinesComeBeforeDrafts() {
-        var queue = ClipQueue()
-        #expect(queue.next() == nil)
-        queue.update([1])
-        queue.update([1, 2])
-        #expect(queue.next() == Clip(samples: [1, 2], finished: false))
-        #expect(queue.next() == nil)
-        queue.update([1, 2, 3])
-        queue.finish([1, 2, 3, 4])
-        #expect(queue.hasFinished)
-        queue.update([9])
-        #expect(queue.next() == Clip(samples: [1, 2, 3, 4], finished: true))
-        #expect(!queue.hasFinished)
-        #expect(queue.next() == Clip(samples: [9], finished: false))
-        #expect(queue.next() == nil)
-    }
-
-    @Test func testBusyMacKeepsTheNewestTwoFinishedLines() {
-        var queue = ClipQueue()
-        for n in 1...3 { queue.finish([Float(n)]) }
-        #expect(queue.next()?.samples == [2])
-        #expect(queue.next()?.samples == [3])
-        #expect(queue.next() == nil)
     }
 
     @Test func testOneLetterDraftsAreIgnored() {

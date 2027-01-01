@@ -9,7 +9,7 @@ bash build.command
 open dist/FloatSub.app
 ```
 
-TinySetup.sh builds the pinned TinyASR Rust library with its C API and checks that the headers match. The first build needs internet access for the pinned llama.cpp framework, MLX runtime and Silero detector. The script verifies the framework checksum, compiles a release build and signs it locally. macOS ties the audio permission to the signature. If your keychain has a code signing certificate named "FloatSub Local Signing", the script uses it and macOS keeps the permission across builds. Otherwise a new build may need permission again.
+TinySetup.sh builds the pinned TinyASR Rust library with its C API and checks that the headers match. The first build needs internet access for the pinned llama.cpp framework and Silero detector. The script verifies the framework checksum, compiles a release build and signs it locally. macOS ties the audio permission to the signature. If your keychain has a code signing certificate named "FloatSub Local Signing", the script uses it and macOS keeps the permission across builds. Otherwise a new build may need permission again.
 
 `bash release.command` builds the last commit in a temporary folder and writes `dist/FloatSub.zip` with its checksum.
 
@@ -27,9 +27,9 @@ The submission signs the framework and app with secure timestamps, uploads the Z
 
 Run `bash build.command` before `bash test.command` on macOS to fetch the native libraries and VAD model. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
 
-- [MLX](https://github.com/ml-explore/mlx) 0.32.5 with the [Qwen3-ASR 0.6B 4-bit checkpoint](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit). The build extracts native headers, a dynamic library and Metal kernels from the macOS 14 arm64 wheel. No Python runtime is required.
+- [TinyASR](https://github.com/dkaraush/tinyasr) on the CPU for speech recognition, with its `tinylid` model for Auto-detect. Both are in the same static library and the app downloads their models.
 - System audio comes from a [Core Audio tap](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps). Do not use ScreenCaptureKit for it, even with the video discarded: it registers a screen capture, and protected video can go blank while one is running. A tap without permission reports no error and delivers only silence.
-- [Silero VAD v6](https://huggingface.co/FluidInference/silero-vad-coreml) on the CPU. Each 32 ms frame reuses 4 ms of context. The detector keeps up to 680 ms of leading audio, clears its state after every 2 s without speech and finishes speech after 224 ms of inactivity. The first draft is due after 320 ms of detected speech with at least 240 ms voiced. Subsequent drafts are spaced by 576 ms, or 448 ms until text is recognized.
+- [Silero VAD v6](https://huggingface.co/FluidInference/silero-vad-coreml) on the CPU. Each 32 ms frame reuses 4 ms of context. The detector keeps up to 680 ms of leading audio, clears its state after every 2 s without speech and finishes speech after 224 ms of inactivity.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) with [Qwen3 4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF), using Metal and non-thinking prompts
 
 The project license covers the FloatSub source. Dependencies and model weights retain their respective licenses.
@@ -56,16 +56,22 @@ For a different pair, append the audio and subtitle codes. For example, use `"$a
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 
-To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en`. Only the supplied file is read. This diagnostic never opens the audio tap.
-
-To measure Qwen3-ASR time to first source text, run `"$app" --check-draft .build/checks/sample.wav ja` or use `auto` instead of `ja`. The check simulates 10 ms capture blocks through the same voice detector as the app. It times from the beginning of the file through recognition of the first accepted draft. Compare the same file on the same machine. Model startup, translation, overlay rendering and contention from other phrases are excluded. A short phrase may finish without a draft. Live capture can also discard a draft if the final phrase arrives during recognition.
+To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en`. Use `auto` instead of `ja` to include language detection, which needs at least 2 seconds of speech. Only the supplied file is read. This diagnostic never opens the audio tap.
 
 For system audio, run `open -n dist/FloatSub.app --args --check-capture` and play Japanese speech from another app. The check stops capturing after one phrase or 12 seconds, then displays both translations and exits. It does not print live dialogue.
 
 ## Startup and model files
 
-Selected languages stream through TinyASR for drafts and finals. Auto-detect uses Qwen3-ASR. The app downloads TinyASR packs from a pinned GitHub commit and verifies their SHA-256 digests before caching. All modes use Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+All speech streams through TinyASR for drafts and finals. TinyASR needs to know the language, so Auto-detect asks `tinylid` first. `LanguageDetection` holds the rule:
 
-System or app changes may cause the Metal kernels to compile again. The elapsed timer includes preparation time. The file check above reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
+- Check after 2, 4 and 8 seconds of speech. Accept an answer of at least 80%, or the best guess at 8 seconds.
+- Then check every 4 seconds of speech. Change the language once two or more checks in a row name the same other one and their confidence adds up to 100%. Adding it up matters because it can swing widely between checks of the same speech. This made no wrong change in 140 minutes of the recordings below, or with film background 5 dB below the speech.
+- Keep the latest 12 seconds of sound while detecting or loading a pack, then decode it, so the opening words are not lost.
+
+On 803 real recordings with detectable speech in 19 languages (FLEURS and VoxLingua107), `tinylid` was right 91% of the time after 2 seconds of speech and 98.5% after 4. The first rule was right on 724 of the 726 clips it decided. Cantonese is the weakest: 15 of 20 after 4 seconds.
+
+The app downloads TinyASR packs and `tinylid` from a pinned GitHub commit and verifies their SHA-256 digests before caching. All modes use Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps the translation model in memory for the next session, including language changes. Quit to free the memory.
+
+System or app changes may cause the Metal kernels to compile again. The elapsed timer includes preparation time. The file check above reports model setup, recognition and translation times separately from the deliberate waits for subtitle dismissal.
 
 After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.

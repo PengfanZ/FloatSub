@@ -1,15 +1,9 @@
 #!/bin/bash
-# The official MLX wheel contains standalone macOS 14 arm64 headers, dylib
-# and Metal kernels. Neither the build nor the app uses Python.
+# Fetches the Core ML voice detector. TinySetup.sh builds the speech library.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p Vendor
 cd Vendor
-if [[ ! -f MLX/mlx/lib/libmlx.dylib || ! -f MLX/mlx/lib/mlx.metallib ]]; then
-    curl -fL --retry 3 https://files.pythonhosted.org/packages/82/9f/de0f97f5f59cef6335c5a22ce9f262da0f1743f70e7ab080286f5fb3bdee/mlx_metal-0.32.5-py3-none-macosx_14_0_arm64.whl -o mlx.whl
-    echo "c662c3543b9c5da2cbe121269cdf099d14447a48dac2d4d3e96965df3629c787  mlx.whl" | shasum -a 256 -c -
-    unzip -qo mlx.whl -d MLX
-fi
 
 base=https://huggingface.co/FluidInference/silero-vad-coreml/resolve/b419383c55c110e2c9271fa6ee0ea83d03c70d96/silero-vad-unified-v6.0.0.mlmodelc
 mkdir -p Silero.mlmodelc/{analytics,weights}
