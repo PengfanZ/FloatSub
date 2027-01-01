@@ -50,37 +50,4 @@ struct CaptionPipelineTests {
             #expect(await reader.calls == 2)
         }
     }
-
-    @Test(arguments: [true, false])
-    func onlyBlankPhrasesRetryEarly(recognized: Bool) {
-        let block = [Float](repeating: 0.1, count: 160)
-        var phrases = Phrases()
-        var drafts = [Int]()
-        for tick in 1...400 {
-            let final = phrases.append(block, speech: true)
-            if phrases.draft(hasRecognizedText: recognized) != nil { drafts.append(tick) }
-            if tick == 400 { #expect(final?.count == 64000) }
-        }
-        #expect(drafts == (recognized ? [32, 90, 148, 206, 264, 322] : [32, 77, 122, 167, 212, 257, 302, 347]))
-    }
-
-    @Test func takingTheFinalDoesNotMakeAnOldDraftCurrentAgain() {
-        var queue = ClipQueue()
-        queue.update([1])
-        let draftGeneration = queue.finishedCount
-        #expect(queue.next()?.finished == false)
-        queue.recognizedDraft(for: draftGeneration)
-        #expect(queue.hasRecognizedText)
-        queue.finish([1, 2])
-        #expect(!queue.hasRecognizedText)
-        #expect(queue.next()?.finished == true)
-        #expect(!queue.hasFinished)
-        #expect(queue.finishedCount != draftGeneration)
-        queue.recognizedDraft(for: draftGeneration)
-        #expect(!queue.hasRecognizedText)
-        let nextGeneration = queue.finishedCount
-        queue.update([3])
-        #expect(queue.next()?.finished == false)
-        #expect(queue.finishedCount == nextGeneration)
-    }
 }

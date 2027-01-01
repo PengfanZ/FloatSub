@@ -37,8 +37,6 @@ final class Session: ObservableObject {
         let args = CommandLine.arguments
         if args.count == 5 && args[1] == "--replay-file" {
             Task { await replay(URL(fileURLWithPath: args[2]), input: args[3], output: args[4]) }
-        } else if args.count == 4 && args[1] == "--check-draft" {
-            Task { await checkDraft(URL(fileURLWithPath: args[2]), input: args[3]) }
         } else if args.count == 5 && args[1] == "--check-file" {
             Task { await runCheck(file: URL(fileURLWithPath: args[2]), input: args[3], outputs: [args[4]]) }
         } else if args.count == 3 && args[1] == "--check-file" {
@@ -128,8 +126,9 @@ final class Session: ObservableObject {
                  update: ((inout Captions) -> Void) -> Void) async throws {
         var dialogue = Dialogue()
         var showingDraft = false
-        try await CaptionPipeline.run(recognize: { [models] in
-            try await capture.recognizeNext(using: models, source: source?.id)
+        var detected: String?
+        try await CaptionPipeline.run(recognize: { [streaming = capture.streaming] in
+            try await streaming?.next()
         }) { line in
             let clip = line.clip
             let outdated = line.outdated
@@ -140,7 +139,8 @@ final class Session: ObservableObject {
                 update { $0.discard() }
             }
             guard clip.accepts(text), !outdated() else { return }
-            if source == nil && clip.finished {
+            if source == nil && (clip.finished || detected != line.language) {
+                detected = line.language
                 status = "Detected · \(shownName(line.language))"
             }
             let action = dialogue.action(for: text, source: line.language, target: target,

@@ -14,7 +14,7 @@ if [[ ! -d "$repo/.git" ]]; then
     git -C "$repo" checkout --detach FETCH_HEAD
 fi
 test "$(git -C "$repo" rev-parse HEAD)" = "$rev"
-cmp "$repo/include/tinyasr.h" Sources/TinyASR/tinyasr.h
+for header in tinyasr.h tinylid.h; do cmp "$repo/include/$header" "Sources/TinyASR/$header"; done
 (cd "$repo" && cargo build --release --offline --features c-api)
 cp "$repo/target/release/libtinyasr.a" "$out/"
 echo "$rev" > "$out/version"

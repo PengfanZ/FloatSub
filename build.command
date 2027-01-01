@@ -13,23 +13,20 @@ bash TinySetup.sh
 swift build -c release --product FloatSub
 bin=$(swift build -c release --show-bin-path)
 app=dist/FloatSub.app
+rm -rf "$app"
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
 cp "$bin/FloatSub" "$app/Contents/MacOS/"
 cp Info.plist "$app/Contents/"
 for language in Resources/*.lproj; do ditto "$language" "$app/Contents/Resources/$(basename "$language")"; done
 ditto Vendor/llama.xcframework/macos-arm64_x86_64/llama.framework "$app/Contents/Frameworks/llama.framework"
-cp Vendor/MLX/mlx/lib/libmlx.dylib "$app/Contents/Frameworks/"
-cp Vendor/MLX/mlx/lib/mlx.metallib "$app/Contents/Resources/"
-ln -sfn ../Resources/mlx.metallib "$app/Contents/Frameworks/mlx.metallib"
 ditto Vendor/Silero.mlmodelc "$app/Contents/Resources/silero.mlmodelc"
-for license in Licenses/*.txt Vendor/MLX/mlx_metal-*.dist-info/licenses/LICENSE; do
+for license in Licenses/*.txt; do
     printf '===== %s =====\n\n' "$license"; cat "$license"; printf '\n\n'
 done > "$app/Contents/Resources/Licenses.txt"
 # macOS ties the audio permission to the signature. A local "FloatSub Local Signing" certificate
 # keeps it across rebuilds. Without one, sign ad hoc, and macOS asks again after each new build.
 identity=$(security find-identity -p codesigning | awk '/"FloatSub Local Signing"/ { id = $2 } END { print id }')
 codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/llama.framework"
-codesign --force --sign "${identity:--}" "$app/Contents/Frameworks/libmlx.dylib"
 codesign --force --sign "${identity:--}" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built $app"
