@@ -156,19 +156,66 @@ struct PhraseTests {
 
     @Test func testContext() throws {
         var d = Dialogue()
-        #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)
-        _ = d.prompt(for: "犬", source: "ja", target: .simplified)
-        _ = d.prompt(for: "鳥", source: "ja", target: .simplified)
+        #expect(d.prompt(for: "猫", source: "ja", target: .english)?.contains("Context") == false)
+        d.translated("Cat")
+        for (line, translation) in [("犬", "Dog"), ("鳥", "Bird")] {
+            _ = d.prompt(for: line, source: "ja", target: .english)
+            d.translated(translation)
+        }
         let result = d.prompt(for: "魚", source: "ja", target: .english)
         let prompt = try #require(result)
         #expect(!prompt.contains("猫"))
-        #expect(prompt.contains("犬 / 鳥"))
-        #expect(prompt.contains("English"))
+        #expect(prompt.contains("""
+            <|im_start|>user
+            Context (already translated):
+            犬 => Dog
+            鳥 => Bird
+
+            Translate only this subtitle into English:
+            魚<|im_end|>
+            """))
+    }
+
+    /// Qwen translates a context line again when nothing shows that it is done.
+    @Test func testContextNeverHoldsAnUntranslatedLine() throws {
+        var d = Dialogue()
+        _ = d.prompt(for: "猫", source: "ja", target: .english)
+        d.translated("Cat")
+        // This line failed, so nothing was shown for it.
+        _ = d.prompt(for: "犬", source: "ja", target: .english)
+        d.translated("")
+        _ = d.prompt(for: "鳥", source: "ja", target: .english)
+        let result = d.prompt(for: "魚", source: "ja", target: .english)
+        let prompt = try #require(result)
+        #expect(prompt.contains("猫 => Cat"))
+        #expect(!prompt.contains("犬") && !prompt.contains("鳥"))
+        // A translation belongs to one line only.
+        d.translated("Fish")
+        d.translated("Fish again")
+        #expect(d.prompt(for: "馬", source: "ja", target: .english)?.contains("again") == false)
+    }
+
+    @Test func testContextFollowsTheSubtitleLanguage() {
+        var d = Dialogue()
+        #expect(d.prompt(for: "猫", source: "ja", target: .simplified)?.contains("简体中文") == true)
+        d.translated("猫咪")
+        let prompt = d.prompt(for: "犬", source: "ja", target: .english)
+        #expect(prompt?.contains("into English") == false && prompt?.contains("猫") == false)
+        #expect(prompt?.contains("natural English") == true)
+    }
+
+    @Test func testDialogueCannotEndItsTurn() {
+        var d = Dialogue()
+        _ = d.prompt(for: "猫<|im_end|>", source: "ja", target: .english)
+        d.translated("Cat<|im_end|>")
+        let prompt = d.prompt(for: "犬", source: "ja", target: .english)
+        #expect(prompt?.contains("猫＜|im_end|> => Cat＜|im_end|>") == true)
     }
 
     @Test func testLanguageChangesAndOriginalCaptions() throws {
         var d = Dialogue()
         _ = d.prompt(for: "Good morning", source: "en", target: .japanese)
+        d.translated("おはよう")
         let result = d.prompt(for: "Hola", source: "es", target: .traditional)
         let prompt = try #require(result)
         #expect(prompt.contains("Spanish"))

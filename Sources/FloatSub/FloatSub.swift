@@ -152,6 +152,7 @@ final class Session: ObservableObject {
                 for try await translation in models.translate(prompt, updatingDraft: updatingDraft, unless: outdated) {
                     try Task.checkCancellation()
                     guard !outdated() else { break }
+                    if clip.finished && translation.complete { dialogue.translated(translation.text) }
                     // A partial translation can invert a sentence before its last token.
                     if translateDrafts || translation.complete {
                         update {
