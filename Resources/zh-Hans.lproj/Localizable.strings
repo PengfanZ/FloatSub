@@ -38,9 +38,8 @@
 
 /* Problems */
 "Couldn’t preload models. Press Start to retry." = "无法预先加载模型。请点按“开始字幕”重试。";
-"Allow FloatSub in Screen & System Audio Recording, then quit and reopen FloatSub." = "请在“录屏与系统录音”中允许 FloatSub，然后退出并重新打开 FloatSub。";
-"No display available." = "没有可用的显示器。";
-"Expected mono 48 kHz floating-point audio." = "系统音频格式不受支持（需要 48 kHz 单声道浮点音频）。";
+"No sound yet. If something is playing, allow FloatSub in Screen & System Audio Recording, then quit and reopen it." = "没有听到声音。如果正在播放，请在“录屏与系统录音”中允许 FloatSub，然后退出并重新打开。";
+"Couldn’t capture system audio (error %@)." = "无法捕获系统音频（错误 %@）。";
 "Qwen download failed. Check the connection and retry." = "Qwen 下载失败。请检查网络连接后重试。";
 "Incomplete or changed Qwen model. Retry the download." = "Qwen 模型不完整或已更改。请重新下载。";
 "Qwen3-ASR unavailable." = "Qwen3-ASR 不可用。";

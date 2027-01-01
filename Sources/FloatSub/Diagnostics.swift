@@ -106,7 +106,7 @@ extension Session {
     private func capturePhrase() async throws -> [Float] {
         let audio = Audio()
         do {
-            try await audio.start(on: Audio.requestDisplay())
+            try await audio.start()
             print("Listening")
             fflush(stdout)
             let timeout = Task {
