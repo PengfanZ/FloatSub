@@ -5,17 +5,20 @@ import CaptionCore
 final class Audio {
     /// Signals new audio. The clips wait in the queue, where a finished line replaces its draft.
     let feed = AsyncThrowingStream<Void, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    var streaming: TinyStream?
     private let queue = OSAllocatedUnfairLock(initialState: ClipQueue())
     struct Recognition: Sendable {
         let clip: Clip
         let text: String
         let language: String
         let outdated: @Sendable () -> Bool
+        var newest: (@Sendable () -> String?)? = nil
     }
 
     /// Only one reader consumes the feed. Take the draft and its generation
     /// under the same lock so even a final arriving during recognition wins.
     func recognizeNext(using models: Models, source: String?) async throws -> Recognition? {
+        if let streaming { return try await streaming.next(using: models) }
         var iterator = feed.stream.makeAsyncIterator()
         while !Task.isCancelled {
             let (clip, generation) = queue.withLock { ($0.next(), $0.finishedCount) }
@@ -61,7 +64,7 @@ final class Audio {
             guard let self else { return }
             if samples.contains(where: { $0 != 0 }) { self.sound.withLock { $0 = true } }
             self.receive(self.resampler.convert(samples))
-        }, fail: { [feed] in feed.continuation.finish(throwing: $0) })
+        }, fail: { [feed, streaming] in streaming?.stop($0); feed.continuation.finish(throwing: $0) })
         self.system = system
         try system.start()
     }
@@ -69,6 +72,7 @@ final class Audio {
     func next() -> Clip? { queue.withLock { $0.next() } }
 
     func stop() async {
+        streaming?.stop()
         feed.continuation.finish()
         system?.stop()
         system = nil
@@ -81,11 +85,13 @@ final class Audio {
                 enqueue(frame, speech: speech)
             }
         } catch {
+            streaming?.stop(error)
             feed.continuation.finish(throwing: error)
         }
     }
 
     private func enqueue(_ frame: [Float], speech: Bool) {
+        if let streaming { streaming.enqueue(frame, speech: speech); return }
         if let line = phrases.append(frame, speech: speech) {
             queue.withLock { $0.finish(line) }
         } else if let draft = phrases.draft(hasRecognizedText: queue.withLock { $0.hasRecognizedText }) {

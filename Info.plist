@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>local.floatsub.mac</string>
     <key>CFBundleExecutable</key><string>FloatSub</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>5</string>
-    <key>CFBundleShortVersionString</key><string>0.1.4</string>
+    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
     <key>LSMinimumSystemVersion</key><string>14.4</string>
     <key>LSUIElement</key><true/>
     <key>NSAudioCaptureUsageDescription</key><string>Translate dialogue from system audio into floating subtitles.</string>

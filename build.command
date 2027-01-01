@@ -9,6 +9,7 @@ if [[ ! -d Vendor/llama.xcframework ]]; then
     mv Vendor/build-apple/llama.xcframework Vendor/
 fi
 bash VendorSetup.sh
+bash TinySetup.sh
 swift build -c release --product FloatSub
 bin=$(swift build -c release --show-bin-path)
 app=dist/FloatSub.app

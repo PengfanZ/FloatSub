@@ -130,3 +130,52 @@ extension Session {
         }
     }
 }
+
+extension Session {
+    /// File-only replay for regression tests and demo timelines. Never opens an audio tap.
+    func replay(_ file: URL, input: String, output: String, engine: String) async {
+        busy = true
+        stopping = true
+        do {
+            guard let mode = RecognitionMode(rawValue: engine),
+                  let source = CaptionLanguage.spoken.first(where: { $0.id == input }),
+                  let target = CaptionLanguage.subtitles.first(where: { $0.id == output }) else {
+                throw CocoaError(.fileReadInvalidFileName)
+            }
+            let samples = try readClip(file) + Array(repeating: Float.zero, count: 12800)
+            let audio = Audio()
+            audio.streaming = try await models.session(source: input, mode: mode, translate: true) { _ in }
+            try audio.prepareDetector()
+            var captions = Captions()
+            var received = false
+            let start = ContinuousClock.now
+            let feeder = Task.detached(priority: .userInitiated) {
+                for end in stride(from: 160, through: samples.count, by: 160) {
+                    try await Task.sleep(until: start.advanced(by: .milliseconds(end / 16)), tolerance: .zero, clock: .continuous)
+                    audio.receive(Array(samples[end-160..<end]))
+                }
+                audio.streaming?.drain()
+                audio.feed.continuation.finish()
+            }
+            defer { feeder.cancel() }
+            try await present(audio, source: source, target: target, translateDrafts: true) { change in
+                let old = captions
+                change(&captions)
+                guard old != captions else { return }
+                received = received || !captions.translation.isEmpty
+                let elapsed = start.duration(to: .now).components
+                let ms = Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+                let event: [String: Any] = ["ms": ms, "previous": captions.previous, "source": captions.source,
+                                            "translation": captions.translation]
+                if let bytes = try? JSONSerialization.data(withJSONObject: event) {
+                    print(String(decoding: bytes, as: UTF8.self))
+                }
+            }
+            try await feeder.value
+            exit(received ? 0 : 1)
+        } catch {
+            fputs("Replay failed: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+}

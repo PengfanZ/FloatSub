@@ -51,3 +51,9 @@
 "Invalid translation output." = "翻译结果无效。";
 "Translate unfinished phrases" = "翻译未说完的语句";
 "Faster translations can change meaning as more words arrive." = "提前显示的译文可能随下文改变意思。";
+"Preparing TinyASR…" = "正在准备 TinyASR…";
+"Recognition" = "语音识别";
+"Fast · TinyASR" = "快速 · TinyASR";
+"Hybrid · TinyASR + Qwen" = "混合 · TinyASR + Qwen";
+"Qwen3-ASR" = "Qwen3-ASR";
+"On-device translation · Qwen3 4B" = "本地翻译 · Qwen3 4B";

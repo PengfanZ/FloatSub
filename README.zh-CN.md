@@ -8,13 +8,13 @@
 
 ![FloatSub 为日语视频显示实时中文字幕](docs/media/demo-zh.gif)
 
-*这是 FloatSub 在 M1 Pro 上的真实字幕，未加速。语音为电脑合成，视频画面为插画。*
+*这是 FloatSub 快速模式在 M1 Pro 上的实际字幕，未加速。语音为电脑合成，视频画面为插画。*
 
 ### 真实影片演示
 
 [![FloatSub 为英语影片显示实时简体中文字幕](docs/media/film-demo-play.webp)](https://pengfanz.github.io/FloatSub/zh/#film)
 
-*[观看 20 秒有声片段](https://pengfanz.github.io/FloatSub/zh/#film)。下方是 FloatSub 的实时字幕，上方是影片自带的中文字幕。在 M1 Pro 上实时录制，未加速。影片：[Tears of Steel](https://mango.blender.org/)，(CC) Blender Foundation | mango.blender.org，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。内容为节选，并添加了字幕。*
+*[观看 20 秒有声片段](https://pengfanz.github.io/FloatSub/zh/#film)。下方是 FloatSub 的实时字幕，上方是影片自带的中文字幕。在 M1 Pro 上使用快速模式回放，按实际字幕出现时间展示。影片：[Tears of Steel](https://mango.blender.org/)，(CC) Blender Foundation | mango.blender.org，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。内容为节选，并添加了字幕。*
 
 ## 功能
 
@@ -22,7 +22,7 @@
 - **边说边显示。** 先显示原文，译文随后在下方逐步出现。
 - **支持 19 种语音语言。** 可以手动选择，也可以自动检测，字幕有 21 种语言可选。
 - **保护隐私。** 语音识别和翻译都在本机运行，不保存录音或字幕文本。
-- **设置完成后可离线使用。** 只有首次下载模型时需要联网。
+- **设置完成后可离线使用。** 每个语音包只需联网下载一次。
 - **无需安装虚拟声卡。** 直接使用 macOS 自带的音频捕获功能。
 
 ## 安装
@@ -43,7 +43,7 @@
 2. 在**语音**中选择视频里说的语言，在**字幕**中选择想看的字幕语言。字幕默认使用 Mac 的语言。
 3. 点按**预览并调整位置**，把示例字幕拖到播放器上，然后点按**完成调整**。
 4. 点按**开始字幕**，并在 macOS 询问时允许访问。如有需要，请在**系统设置 → 隐私与安全 → 录屏与系统录音**中启用 FloatSub，然后退出并重新打开。
-5. 等待首次设置完成。FloatSub 会下载 Qwen3-ASR 语音识别模型。从 Whisper 升级时需下载新模型，已有的 Qwen3 翻译模型可继续使用。
+5. 选定语音语言后，默认使用**快速**模式，由 TinyASR 识别语音。**混合**模式先用 TinyASR 显示草稿，再由 Qwen3-ASR 校正。也可全程使用 **Qwen3-ASR**。自动检测使用 Qwen3-ASR。每个 TinyASR 语音包约 30–40 MB，已有的翻译模型可继续使用。
 6. 在普通窗口中播放视频。切换语言前请先点按**停止**。
 
 想让下次启动更快，可以打开**启动时加载已保存的模型**，但空闲时也会占用数 GB 内存。
@@ -58,7 +58,7 @@
 
 ## 使用须知
 
-- **速度：** 在 M1 Pro 上的测试片段中，开始说话后约 2 到 3 秒出现第一批文字。
+- **速度：** 在 M1 Pro 上的测试片段中，快速模式在 24 段合成语音中有 23 段显示了目标短语，延迟中位数约 1.5 秒。
 - **译文显示时机。** 默认边说边译，随着上下文增多，译文可能会改变。关闭**翻译未说完的语句**后，原文仍会立即显示，短暂停顿或连续说话四秒后再显示完整译文。
 - **音乐和噪音**可能导致错误字幕，Mac 繁忙时可能会漏掉几句。
 - **受版权保护（DRM）的视频：** FloatSub 只捕获声音，不会捕获屏幕，因此画面会正常显示。已在 Safari 中用直播比赛验证，其他播放器可能有所不同。
@@ -71,4 +71,4 @@
 
 ## 许可证
 
-FloatSub 以 [MIT 许可证](LICENSE)免费开源，使用了 [Silero VAD](https://github.com/snakers4/silero-vad)、[MLX](https://github.com/ml-explore/mlx) 和 [llama.cpp](https://github.com/ggml-org/llama.cpp)，通过 Qwen3-ASR 0.6B 识别语音，通过 Qwen3 4B 翻译。各依赖库和模型遵循各自的许可证。
+FloatSub 以 [MIT 许可证](LICENSE)免费开源，使用了 [Silero VAD](https://github.com/snakers4/silero-vad)、[MLX](https://github.com/ml-explore/mlx) 和 [llama.cpp](https://github.com/ggml-org/llama.cpp)，通过 [TinyASR](https://github.com/dkaraush/tinyasr) 和 Qwen3-ASR 0.6B 识别语音，通过 Qwen3 4B 翻译。各依赖库和模型遵循各自的许可证。

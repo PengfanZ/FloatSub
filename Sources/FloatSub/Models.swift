@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import CaptionCore
 import llama
+import CaptionCore
 
 actor Models {
     private let base = URL.applicationSupportDirectory.appending(path: "FloatSub")
@@ -14,9 +15,32 @@ actor Models {
             FileManager.default.fileExists(atPath: base.appending(path: filename).path)
     }
 
-    func prepare(translation: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {
+    private var preloaded: TinyDecoder?
+
+    func session(source: String?, mode: RecognitionMode, translate: Bool, preload: Bool = false,
+                 status: @Sendable (LocalizedStringResource) async -> Void) async throws -> TinyStream? {
+        let selected = mode.effective(source: source)
+        if preload {
+            guard !translate || FileManager.default.fileExists(atPath: base.appending(path: filename).path),
+                  !selected.needsQwenASR || SpeechModel.cached(at: base.appending(path: SpeechModel.directory))
+            else { throw CocoaError(.fileNoSuchFile) }
+        }
+        var decoder: TinyDecoder?
+        if let source, selected != .qwen {
+            if preloaded?.language == source { decoder = preloaded }
+            else {
+                await status("Preparing TinyASR…")
+                decoder = try await TinyAssets.load(source, cachedOnly: preload)
+            }
+        }
+        preloaded = preload ? decoder : nil
+        try await prepare(translation: translate, speech: selected.needsQwenASR, status: status)
+        return preload ? nil : decoder.map { TinyStream($0, hybrid: selected == .hybrid) }
+    }
+
+    func prepare(translation: Bool = true, speech: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        if recognizer == nil {
+        if speech && recognizer == nil {
             let folder = base.appending(path: SpeechModel.directory)
             if !SpeechModel.cached(at: folder) {
                 await status("Downloading Qwen3-ASR · 711 MB…")
