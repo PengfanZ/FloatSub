@@ -13,17 +13,15 @@ final class TinyStream: @unchecked Sendable {
     private let queue = OSAllocatedUnfairLock(initialState: Queue())
     private let worker = DispatchQueue(label: "FloatSub.TinyASR", qos: .userInitiated)
     private let decoder: TinyDecoder
-    private let hybrid: Bool
     private let language: String
     private let feed = AsyncThrowingStream<Void, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private var phrases = Phrases()
     private var voiced = 0, quiet = 0, recent = [Float]()
     private var offered = ""
 
-    init(_ decoder: TinyDecoder, hybrid: Bool) {
+    init(_ decoder: TinyDecoder) {
         self.decoder = decoder
         language = decoder.language
-        self.hybrid = hybrid
     }
 
     func enqueue(_ frame: [Float], speech: Bool) {
@@ -39,10 +37,9 @@ final class TinyStream: @unchecked Sendable {
         if speech { voiced += frame.count; quiet = 0 } else { quiet += frame.count }
         recent = Array((recent + frame).suffix(2560))
         let ended = line != nil || (voiced > 0 && quiet >= 3584)
-        if hybrid, let line { publish(line, "") }
         let partial = decoder.push(frame)
         if ended {
-            if !hybrid, let line {
+            if let line {
                 let final = decoder.finish()
                 publish(line, Phrases.isPlausible(final, for: line) ? final : "")
             }
@@ -80,7 +77,7 @@ final class TinyStream: @unchecked Sendable {
         worker.async { [self] in feed.continuation.finish() }
     }
 
-    func next(using models: Models) async throws -> Audio.Recognition? {
+    func next() async throws -> Audio.Recognition? {
         var iterator = feed.stream.makeAsyncIterator()
         while !Task.isCancelled {
             let (final, draft, generation) = queue.withLock { q -> ((Clip,String)?, String?, Int) in
@@ -89,8 +86,7 @@ final class TinyStream: @unchecked Sendable {
                 return (nil, q.draft, q.generation)
             }
             if let (clip,text) = final {
-                let result = hybrid ? try await models.recognize(clip.samples, source: language).text : text
-                return Audio.Recognition(clip: clip, text: result, language: language, outdated: { false })
+                return Audio.Recognition(clip: clip, text: text, language: language, outdated: { false })
             }
             if let draft {
                 return Audio.Recognition(clip: Clip(samples: [], finished: false), text: draft,

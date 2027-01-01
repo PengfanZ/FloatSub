@@ -71,7 +71,7 @@
       <video id="demo" autoplay muted loop playsinline width="1280" height="720" poster="media/poster-en.webp" aria-label="FloatSub showing live English subtitles over a video with Japanese speech">
         <source src="media/demo-en.mp4" type="video/mp4">
       </video>
-      <figcaption>Fast mode on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.</figcaption>
+      <figcaption>TinyASR on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.</figcaption>
       <button class="demo-toggle" id="demo-toggle" data-pause="Pause demo" data-play="Play demo">Pause demo</button>
     </figure>
     <script>
@@ -97,7 +97,7 @@
         <video controls playsinline preload="none" width="1280" height="628" poster="media/film-demo-poster.webp" aria-label="FloatSub showing live Simplified Chinese subtitles over a film with English dialogue">
           <source src="media/film-demo.mp4" type="video/mp4">
         </video>
-        <figcaption>Fast mode replay on an M1 Pro, with the original audio and measured caption timing. Film: <a href="https://mango.blender.org/">Tears of Steel</a>, (CC) Blender Foundation | mango.blender.org, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt with subtitles added.</figcaption>
+        <figcaption>TinyASR replay on an M1 Pro, with the original audio and measured caption timing. Film: <a href="https://mango.blender.org/">Tears of Steel</a>, (CC) Blender Foundation | mango.blender.org, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt with subtitles added.</figcaption>
       </figure>
     </div>
   </section>
@@ -153,9 +153,9 @@
           <li>Open FloatSub. macOS will say it cannot verify the app, because FloatSub is not notarized by Apple. Close the message, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. macOS asks once more: confirm that you want to open FloatSub, then use Touch ID or your password. You only do this once for each download. <a href="https://support.apple.com/guide/mac-help/mh40616/mac">Apple explains this step</a>.</li>
           <li>Click the captions bubble in the menu bar. Choose the <strong>Audio</strong> language spoken in the video and the <strong>Subtitles</strong> language you want to read.</li>
           <li>Click <strong>Preview and position</strong> and drag the sample over your player, then click <strong>Finish positioning</strong>.</li>
-          <li>Click <strong>Start captions</strong> and allow access when macOS asks. Fast uses TinyASR by default. Hybrid checks finished phrases with Qwen3-ASR. Auto-detect uses Qwen3-ASR throughout.</li>
+          <li>Click <strong>Start captions</strong> and allow access when macOS asks. FloatSub downloads the speech pack for the language you choose. Auto-detect uses a larger multilingual model.</li>
         </ol>
-        <img src="media/menu.webp" width="736" height="1100" loading="lazy" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
+        <img src="media/menu.webp" width="736" height="1024" loading="lazy" alt="FloatSub menu with audio language, subtitle language, text size and background settings">
       </div>
       <p class="intro">Prefer to build it yourself? You need Swift 6 from Xcode 16 or newer.</p>
       <pre><code>git clone https://github.com/PengfanZ/FloatSub.git
@@ -174,7 +174,7 @@ open dist/FloatSub.app</code></pre>
         <h3>Does my audio leave my Mac?</h3>
         <p>No. Recognition and translation run on your Mac. FloatSub connects to the internet only to download its models from GitHub or Hugging Face.</p>
         <h3>How fast are the subtitles?</h3>
-        <p>In test clips on an M1 Pro, Fast mode showed a useful translated phrase after about 1.5 seconds at the median across 23 of 24 synthetic clips. One clip missed the reference phrase.</p>
+        <p>In test clips on an M1 Pro, FloatSub showed a useful translated phrase after about 1.5 seconds at the median across 23 of 24 synthetic clips. One clip missed the reference phrase.</p>
         <h3>How accurate is it?</h3>
         <p>It depends on the language and recording. While someone is still speaking, the translation is a draft and can be wrong, even opposite in meaning. The finished line replaces it. Music and noise can also cause wrong captions.</p>
         <h3>What does not work?</h3>

@@ -70,7 +70,7 @@
       <video id="demo" autoplay muted loop playsinline width="1280" height="720" poster="../media/poster-zh.webp" aria-label="FloatSub 为日语视频显示实时中文字幕">
         <source src="../media/demo-zh.mp4" type="video/mp4">
       </video>
-      <figcaption>这是 FloatSub 快速模式在 M1 Pro 上的实际字幕，未加速。语音为电脑合成，视频画面为插画。</figcaption>
+      <figcaption>这是 FloatSub 在 M1 Pro 上的实际字幕，未加速。语音为电脑合成，视频画面为插画。</figcaption>
       <button class="demo-toggle" id="demo-toggle" data-pause="暂停演示" data-play="播放演示">暂停演示</button>
     </figure>
     <script>
@@ -96,7 +96,7 @@
         <video controls playsinline preload="none" width="1280" height="628" poster="../media/film-demo-poster.webp" aria-label="FloatSub 为英语影片显示实时简体中文字幕">
           <source src="../media/film-demo.mp4" type="video/mp4">
         </video>
-        <figcaption>在 M1 Pro 上使用快速模式回放，按实际字幕出现时间展示，有声音。影片：<a href="https://mango.blender.org/">Tears of Steel</a>，(CC) Blender Foundation | mango.blender.org，<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>。内容为节选，并添加了字幕。</figcaption>
+        <figcaption>在 M1 Pro 上使用 TinyASR 回放，按实际字幕出现时间展示，有声音。影片：<a href="https://mango.blender.org/">Tears of Steel</a>，(CC) Blender Foundation | mango.blender.org，<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>。内容为节选，并添加了字幕。</figcaption>
       </figure>
     </div>
   </section>
@@ -152,9 +152,9 @@
           <li>打开 FloatSub。由于它没有经过 Apple 公证，macOS 会提示无法验证。关闭提示后，打开<strong>系统设置 → 隐私与安全</strong>，向下滚动并点按<strong>仍要打开</strong>。macOS 会再问一次：确认要打开 FloatSub，再用触控 ID 或密码验证。每次下载新版本后只需做一次。<a href="https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac">查看 Apple 的说明</a>。</li>
           <li>点按菜单栏里的字幕气泡图标。在<strong>语音</strong>中选择视频里说的语言，在<strong>字幕</strong>中选择想看的字幕语言。</li>
           <li>点按<strong>预览并调整位置</strong>，把示例字幕拖到播放器上，然后点按<strong>完成调整</strong>。</li>
-          <li>点按<strong>开始字幕</strong>，并在 macOS 询问时允许访问。默认的快速模式使用 TinyASR。混合模式会用 Qwen3-ASR 校正完整语句。自动检测全程使用 Qwen3-ASR。</li>
+          <li>点按<strong>开始字幕</strong>，并在 macOS 询问时允许访问。首次使用时会下载所选语言的语音包。自动检测使用较大的多语言模型。</li>
         </ol>
-        <img src="../media/menu-zh.webp" width="736" height="1074" loading="lazy" alt="FloatSub 菜单，可设置语音语言、字幕语言、文字大小和背景">
+        <img src="../media/menu-zh.webp" width="736" height="998" loading="lazy" alt="FloatSub 菜单，可设置语音语言、字幕语言、文字大小和背景">
       </div>
       <p class="intro">想自己构建？需要 Xcode 16 或更高版本自带的 Swift 6。</p>
       <pre><code>git clone https://github.com/PengfanZ/FloatSub.git
@@ -173,7 +173,7 @@ open dist/FloatSub.app</code></pre>
         <h3>我的音频会离开 Mac 吗？</h3>
         <p>不会。识别和翻译都在本机运行。FloatSub 只有在从 GitHub 或 Hugging Face 下载模型时才会联网。</p>
         <h3>字幕有多快？</h3>
-        <p>在 M1 Pro 上的测试片段中，快速模式在 24 段合成语音中有 23 段显示了目标短语，延迟中位数约 1.5 秒。</p>
+        <p>在 M1 Pro 上测试的 24 段合成语音中，有 23 段显示了目标短语，延迟中位数约 1.5 秒。</p>
         <h3>准确度如何？</h3>
         <p>取决于语言和录音。说话过程中的译文只是草稿，可能有误，甚至意思相反，之后会被完整的译文替换。音乐和噪音也可能导致错误字幕。</p>
         <h3>哪些情况不能用？</h3>

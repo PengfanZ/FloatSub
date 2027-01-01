@@ -133,18 +133,17 @@ extension Session {
 
 extension Session {
     /// File-only replay for regression tests and demo timelines. Never opens an audio tap.
-    func replay(_ file: URL, input: String, output: String, engine: String) async {
+    func replay(_ file: URL, input: String, output: String) async {
         busy = true
         stopping = true
         do {
-            guard let mode = RecognitionMode(rawValue: engine),
-                  let source = CaptionLanguage.spoken.first(where: { $0.id == input }),
+            guard let source = CaptionLanguage.spoken.first(where: { $0.id == input }),
                   let target = CaptionLanguage.subtitles.first(where: { $0.id == output }) else {
                 throw CocoaError(.fileReadInvalidFileName)
             }
             let samples = try readClip(file) + Array(repeating: Float.zero, count: 12800)
             let audio = Audio()
-            audio.streaming = try await models.session(source: input, mode: mode, translate: true) { _ in }
+            audio.streaming = try await models.session(source: input, translate: true) { _ in }
             try audio.prepareDetector()
             var captions = Captions()
             var received = false

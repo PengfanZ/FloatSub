@@ -2,7 +2,6 @@ import Foundation
 import CryptoKit
 import CaptionCore
 import llama
-import CaptionCore
 
 actor Models {
     private let base = URL.applicationSupportDirectory.appending(path: "FloatSub")
@@ -17,16 +16,15 @@ actor Models {
 
     private var preloaded: TinyDecoder?
 
-    func session(source: String?, mode: RecognitionMode, translate: Bool, preload: Bool = false,
+    func session(source: String?, translate: Bool, preload: Bool = false,
                  status: @Sendable (LocalizedStringResource) async -> Void) async throws -> TinyStream? {
-        let selected = mode.effective(source: source)
         if preload {
             guard !translate || FileManager.default.fileExists(atPath: base.appending(path: filename).path),
-                  !selected.needsQwenASR || SpeechModel.cached(at: base.appending(path: SpeechModel.directory))
+                  source != nil || SpeechModel.cached(at: base.appending(path: SpeechModel.directory))
             else { throw CocoaError(.fileNoSuchFile) }
         }
         var decoder: TinyDecoder?
-        if let source, selected != .qwen {
+        if let source {
             if preloaded?.language == source { decoder = preloaded }
             else {
                 await status("Preparing TinyASR…")
@@ -34,8 +32,8 @@ actor Models {
             }
         }
         preloaded = preload ? decoder : nil
-        try await prepare(translation: translate, speech: selected.needsQwenASR, status: status)
-        return preload ? nil : decoder.map { TinyStream($0, hybrid: selected == .hybrid) }
+        try await prepare(translation: translate, speech: source == nil, status: status)
+        return preload ? nil : decoder.map(TinyStream.init)
     }
 
     func prepare(translation: Bool = true, speech: Bool = true, status: @Sendable (LocalizedStringResource) async -> Void) async throws {

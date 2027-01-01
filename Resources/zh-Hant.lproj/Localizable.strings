@@ -52,8 +52,4 @@
 "Translate unfinished phrases" = "翻譯未說完的語句";
 "Faster translations can change meaning as more words arrive." = "提前顯示的譯文可能隨下文改變意思。";
 "Preparing TinyASR…" = "正在準備 TinyASR…";
-"Recognition" = "語音辨識";
-"Fast · TinyASR" = "快速 · TinyASR";
-"Hybrid · TinyASR + Qwen" = "混合 · TinyASR + Qwen";
-"Qwen3-ASR" = "Qwen3-ASR";
 "On-device translation · Qwen3 4B" = "本機翻譯 · Qwen3 4B";

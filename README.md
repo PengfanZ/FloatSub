@@ -8,13 +8,13 @@
 
 ![FloatSub showing live English subtitles over a video with Japanese speech](docs/media/demo-en.gif)
 
-*Fast mode on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.*
+*TinyASR on an M1 Pro, shown with the original caption timing. The speech is a computer voice and the video is a drawing.*
 
 ### On a real film
 
 [![FloatSub showing live Simplified Chinese subtitles over a film with English dialogue](docs/media/film-demo-play.webp)](https://pengfanz.github.io/FloatSub/#film)
 
-*[Watch the 20-second clip with sound](https://pengfanz.github.io/FloatSub/#film). FloatSub's live subtitles are at the bottom and the film's own Chinese subtitles are at the top. Fast mode replay on an M1 Pro with measured caption timing. Film: [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Excerpt with subtitles added.*
+*[Watch the 20-second clip with sound](https://pengfanz.github.io/FloatSub/#film). FloatSub's live subtitles are at the bottom and the film's own Chinese subtitles are at the top. TinyASR replay on an M1 Pro with measured caption timing. Film: [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation | mango.blender.org, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Excerpt with subtitles added.*
 
 ## Features
 
@@ -43,7 +43,7 @@ FloatSub needs about 3 GB of disk space for its models and several GB of memory 
 2. Choose the **Audio** language spoken in the video and the **Subtitles** language you want to read. Subtitles start in your Mac's language.
 3. Click **Preview and position**, drag the sample over your player, then click **Finish positioning**.
 4. Click **Start captions** and allow access when macOS asks. If you need to, turn FloatSub on under **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen it.
-5. Choose **Fast** for TinyASR, **Hybrid** for TinyASR drafts with Qwen3-ASR corrections, or **Qwen3-ASR** for both stages. Fast is the default for a selected language. Auto-detect uses Qwen3-ASR. Each TinyASR language pack is about 30–40 MB. Your existing translation model is reused.
+5. FloatSub downloads the speech pack for your language (about 30–40 MB) and reuses any existing translation model. Auto-detect uses a larger multilingual model.
 6. Play your video in a normal window. Click **Stop** before changing languages.
 
 For a faster start next time, turn on **Load saved models at launch**. It uses several GB of memory while idle.
@@ -58,7 +58,7 @@ Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show 
 
 ## Good to know
 
-- **Speed:** in test clips on an M1 Pro, Fast mode showed a useful translated phrase after about 1.5 seconds at the median across 23 of 24 synthetic clips. One clip missed the reference phrase.
+- **Speed:** in test clips on an M1 Pro, FloatSub showed a useful translated phrase after about 1.5 seconds at the median across 23 of 24 synthetic clips. One clip missed the reference phrase.
 - **Translation timing.** By default, translations appear as you speak and can change as more words arrive. Turn off **Translate unfinished phrases** to see the original immediately and wait for a complete translation after a pause or four seconds of speech.
 - **Music and noise** can cause wrong captions, and a busy Mac may skip lines.
 - **Protected (DRM) video:** FloatSub captures sound only, never your screen, so the picture stays visible. This was checked with a live game in Safari. Other players may differ.

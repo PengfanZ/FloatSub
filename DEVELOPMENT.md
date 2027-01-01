@@ -56,7 +56,7 @@ For a different pair, append the audio and subtitle codes. For example, use `"$a
 
 The file check accepts up to 30 seconds of mono 16 kHz audio. It prints the transcript and translations so you can check the meaning. Expect good weather today and a trip to Tokyo tomorrow. It checks for nonempty output, a visible click-through panel and automatic dismissal. A failed check exits with a nonzero status. After setup, repeat with networking disabled to verify the cache.
 
-To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en fast`. Replace `fast` with `hybrid` or `qwen` to compare engines. Only the supplied file is read. This diagnostic never opens the audio tap.
+To replay a selected file in real time through the caption pipeline and print timestamped JSON updates, use `"$app" --replay-file .build/checks/sample.wav ja en`. Only the supplied file is read. This diagnostic never opens the audio tap.
 
 To measure Qwen3-ASR time to first source text, run `"$app" --check-draft .build/checks/sample.wav ja` or use `auto` instead of `ja`. The check simulates 10 ms capture blocks through the same voice detector as the app. It times from the beginning of the file through recognition of the first accepted draft. Compare the same file on the same machine. Model startup, translation, overlay rendering and contention from other phrases are excluded. A short phrase may finish without a draft. Live capture can also discard a draft if the final phrase arrives during recognition.
 
@@ -64,7 +64,7 @@ For system audio, run `open -n dist/FloatSub.app --args --check-capture` and pla
 
 ## Startup and model files
 
-Fast mode streams audio through TinyASR and skips loading Qwen3-ASR. Hybrid uses TinyASR drafts and Qwen3-ASR finals. Auto-detect uses Qwen3-ASR for both. The app downloads TinyASR packs from a pinned GitHub commit and verifies their SHA-256 digests before caching. All modes use Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
+Selected languages stream through TinyASR for drafts and finals. Auto-detect uses Qwen3-ASR. The app downloads TinyASR packs from a pinned GitHub commit and verifies their SHA-256 digests before caching. All modes use Qwen3 4B when translation is needed. For a faster Start button, enable **Load saved models at launch** after first setup. On subsequent launches FloatSub prepares the models in the background. This option is off by default because it uses several GB of memory while idle. Capture still requires Start. Stop keeps both models in memory for the next session, including language changes. Quit to free the memory.
 
 System or app changes may cause the Metal kernels to compile again. The elapsed timer includes preparation time. The file check above reports model setup, reuse, recognition and translation times separately from the deliberate waits for subtitle dismissal.
 

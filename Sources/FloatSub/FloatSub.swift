@@ -35,8 +35,8 @@ final class Session: ObservableObject {
 
     init() {
         let args = CommandLine.arguments
-        if args.count == 6 && args[1] == "--replay-file" {
-            Task { await replay(URL(fileURLWithPath: args[2]), input: args[3], output: args[4], engine: args[5]) }
+        if args.count == 5 && args[1] == "--replay-file" {
+            Task { await replay(URL(fileURLWithPath: args[2]), input: args[3], output: args[4]) }
         } else if args.count == 4 && args[1] == "--check-draft" {
             Task { await checkDraft(URL(fileURLWithPath: args[2]), input: args[3]) }
         } else if args.count == 5 && args[1] == "--check-file" {
@@ -51,14 +51,13 @@ final class Session: ObservableObject {
                 let prefs = UserDefaults.standard
                 let code = prefs.string(forKey: "spokenLanguage") ?? "ja"
                 let source = CaptionLanguage.spoken.first { $0.id == code }?.id
-                let mode = RecognitionMode(rawValue: prefs.string(forKey: "recognitionMode") ?? "") ?? .fast
                 let output = prefs.string(forKey: "subtitleLanguage") ?? CaptionLanguage.firstSubtitles(for: Locale.preferredLanguages)
                 if !busy {
                     status = "Loading saved models…"
                     preparationStarted = Date()
                 }
                 do {
-                    _ = try await models.session(source: source, mode: mode, translate: output != "original" && output != source, preload: true) { _ in }
+                    _ = try await models.session(source: source, translate: output != "original" && output != source, preload: true) { _ in }
                     if !busy { status = "Models ready" }
                 } catch {
                     if !busy { status = "Couldn’t preload models. Press Start to retry." }
@@ -68,7 +67,7 @@ final class Session: ObservableObject {
         }
     }
 
-    func start(source: CaptionLanguage?, target: CaptionLanguage?, mode: RecognitionMode, translateDrafts: Bool) {
+    func start(source: CaptionLanguage?, target: CaptionLanguage?, translateDrafts: Bool) {
         guard !busy else { return }
         hide()
         busy = true
@@ -85,7 +84,7 @@ final class Session: ObservableObject {
                 status = "Preparing models…"
                 await preload?.value
                 try Task.checkCancellation()
-                capture.streaming = try await models.session(source: source?.id, mode: mode, translate: target != nil && target?.id != source?.id) { [weak self] text in
+                capture.streaming = try await models.session(source: source?.id, translate: target != nil && target?.id != source?.id) { [weak self] text in
                     await self?.setStatus(text)
                 }
                 try Task.checkCancellation()
@@ -261,7 +260,6 @@ struct Caption: View {
 struct Controls: View {
     @ObservedObject var session: Session
     @AppStorage("preloadModels") var preloadModels = false
-    @AppStorage("recognitionMode") var mode = RecognitionMode.fast
     @AppStorage("spokenLanguage") var spokenCode = "ja"
     @AppStorage("translateDrafts") var translateDrafts = Dialogue.defaultTranslateDrafts
     @AppStorage("subtitleLanguage") var subtitleCode = CaptionLanguage.firstSubtitles(for: Locale.preferredLanguages)
@@ -284,11 +282,6 @@ struct Controls: View {
                     Text("Auto-detect").tag("auto")
                     ForEach(CaptionLanguage.spoken) { Text(shownName($0.id)).tag($0.id) }
                 }
-                Picker("Recognition", selection: Binding(get: { mode.effective(source: spoken?.id) }, set: { mode = $0 })) {
-                    Text("Fast · TinyASR").tag(RecognitionMode.fast)
-                    Text("Hybrid · TinyASR + Qwen").tag(RecognitionMode.hybrid)
-                    Text("Qwen3-ASR").tag(RecognitionMode.qwen)
-                }.disabled(spoken == nil)
                 Picker("Subtitles", selection: $subtitleCode) {
                     Text("Original").tag("original")
                     ForEach(CaptionLanguage.subtitles) { Text(shownName($0.id)).tag($0.id) }
@@ -306,7 +299,7 @@ struct Controls: View {
                 Link("Open Privacy Settings", destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
             }
             Button {
-                if session.busy { session.stop() } else { session.start(source: spoken, target: target, mode: mode, translateDrafts: translateDrafts) }
+                if session.busy { session.stop() } else { session.start(source: spoken, target: target, translateDrafts: translateDrafts) }
             } label: {
                 Text(session.busy ? "Stop" : "Start captions").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.stopping)

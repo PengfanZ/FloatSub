@@ -18,7 +18,7 @@ final class Audio {
     /// Only one reader consumes the feed. Take the draft and its generation
     /// under the same lock so even a final arriving during recognition wins.
     func recognizeNext(using models: Models, source: String?) async throws -> Recognition? {
-        if let streaming { return try await streaming.next(using: models) }
+        if let streaming { return try await streaming.next() }
         var iterator = feed.stream.makeAsyncIterator()
         while !Task.isCancelled {
             let (clip, generation) = queue.withLock { ($0.next(), $0.finishedCount) }
