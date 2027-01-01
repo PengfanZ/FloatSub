@@ -4,7 +4,7 @@
 
 [English](README.md) | **简体中文** | [网站](https://pengfanz.github.io/FloatSub/zh/)
 
-[**下载 Mac 版**](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip)（Apple 芯片，macOS 14 或更高版本）
+[**下载 Mac 版**](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip)（Apple 芯片，macOS 14.4 或更高版本）
 
 ![FloatSub 为日语视频显示实时中文字幕](docs/media/demo-zh.gif)
 
@@ -61,7 +61,8 @@
 - **速度：** 在 M1 Pro 上的测试片段中，开始说话后约 2 到 3 秒出现第一批文字。
 - **译文显示时机。** 默认边说边译，随着上下文增多，译文可能会改变。关闭**翻译未说完的语句**后，原文仍会立即显示，短暂停顿或连续说话四秒后再显示完整译文。
 - **音乐和噪音**可能导致错误字幕，Mac 繁忙时可能会漏掉几句。
-- **部分视频无法使用。** 受版权保护（DRM）的视频、独占全屏和某些桌面空间可能会阻止音频捕获或字幕显示，请先尝试普通窗口。
+- **受版权保护（DRM）的视频：** FloatSub 只捕获声音，不会捕获屏幕，因此画面会正常显示。已在 Safari 中用直播比赛验证，其他播放器可能有所不同。
+- **全屏：** 独占全屏和某些桌面空间可能会遮住字幕，请先尝试普通窗口。
 - **会听取所有声音。** 包括其他 App 和通话，请只在需要字幕时启动。
 
 ## 帮助与反馈

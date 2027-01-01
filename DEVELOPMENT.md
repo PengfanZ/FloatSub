@@ -2,7 +2,7 @@
 
 ## Build
 
-Use macOS 14 or later on Apple silicon, with Swift 6 from Xcode 16 or newer, or the matching Command Line Tools.
+Use macOS 14.4 or later on Apple silicon, with Swift 6 from Xcode 16 or newer, or the matching Command Line Tools.
 
 ```sh
 bash build.command
@@ -28,6 +28,7 @@ The submission signs the framework and app with secure timestamps, uploads the Z
 Run `bash build.command` before `bash test.command` on macOS to fetch the native libraries and VAD model. The test script locates Swift Testing on Command Line Tools installations. Linux runs only the portable CaptionCore tests with `swift test`. The macOS GitHub Actions workflow packages an ad-hoc signed app for testing. It is not Apple-notarized.
 
 - [MLX](https://github.com/ml-explore/mlx) 0.32.5 with the [Qwen3-ASR 0.6B 4-bit checkpoint](https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit). The build extracts native headers, a dynamic library and Metal kernels from the macOS 14 arm64 wheel. No Python runtime is required.
+- System audio comes from a [Core Audio tap](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps). Do not use ScreenCaptureKit for it, even with the video discarded: it registers a screen capture, and protected video can go blank while one is running. A tap without permission reports no error and delivers only silence.
 - [Silero VAD v6](https://huggingface.co/FluidInference/silero-vad-coreml) on the CPU. Each 32 ms frame reuses 4 ms of context. The detector keeps up to 680 ms of leading audio, clears its state after every 2 s without speech and finishes speech after 224 ms of inactivity. The first draft is due after 320 ms of detected speech with at least 240 ms voiced. Subsequent drafts are spaced by 576 ms, or 448 ms until text is recognized.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) with [Qwen3 4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF), using Metal and non-thinking prompts
 

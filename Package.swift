@@ -11,7 +11,7 @@ let package = Package(name: "FloatSub", targets: [
 let mlx = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Vendor/MLX/mlx").path
 let package = Package(
     name: "FloatSub",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("14.4")],
     targets: [
         .binaryTarget(name: "llama", path: "Vendor/llama.xcframework"),
         .target(name: "CaptionCore"),

@@ -1,9 +1,8 @@
-import ScreenCaptureKit
-import AVFoundation
+import Foundation
 import os
 import CaptionCore
 
-final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
+final class Audio {
     /// Signals new audio. The clips wait in the queue, where a finished line replaces its draft.
     let feed = AsyncThrowingStream<Void, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private let queue = OSAllocatedUnfairLock(initialState: ClipQueue())
@@ -35,7 +34,10 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
         return nil
     }
 
-    private var stream: SCStream?
+    private var system: SystemAudio?
+    private let sound = OSAllocatedUnfairLock(initialState: false)
+    /// Stays false while every sample is zero, which is also all that arrives without permission.
+    var heardSound: Bool { sound.withLock { $0 } }
     private var resampler = SpeechResampler()
     private var phrases = Phrases()
     private var detector: SpeechDetector?
@@ -46,57 +48,30 @@ final class Audio: NSObject, SCStreamOutput, SCStreamDelegate {
         detector = try SpeechDetector(folder: folder)
     }
 
-    static func requestDisplay() async throws -> SCDisplay {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        guard let display = content.displays.first else { throw Failure("No display available.") }
-        return display
+    /// Opens and closes a tap, so macOS asks for access before a long model download.
+    static func requestAccess() async throws {
+        let system = SystemAudio(receive: { _ in }, fail: { _ in })
+        defer { system.stop() }
+        try system.start()
     }
 
-    func start(on display: SCDisplay) async throws {
+    func start() async throws {
         try prepareDetector()
-        let config = SCStreamConfiguration()
-        config.width = 2
-        config.height = 2
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
-        config.capturesAudio = true
-        config.excludesCurrentProcessAudio = true
-        config.channelCount = 1
-        config.sampleRate = 48000
-        let filter = SCContentFilter(display: display, excludingWindows: [])
-        let capture = SCStream(filter: filter, configuration: config, delegate: self)
-        try capture.addStreamOutput(self, type: .audio, sampleHandlerQueue: DispatchQueue(label: "FloatSub.Audio"))
-        stream = capture
-        try await capture.startCapture()
+        let system = SystemAudio(receive: { [weak self] samples in
+            guard let self else { return }
+            if samples.contains(where: { $0 != 0 }) { self.sound.withLock { $0 = true } }
+            self.receive(self.resampler.convert(samples))
+        }, fail: { [feed] in feed.continuation.finish(throwing: $0) })
+        self.system = system
+        try system.start()
     }
 
     func next() -> Clip? { queue.withLock { $0.next() } }
 
     func stop() async {
         feed.continuation.finish()
-        try? await stream?.stopCapture()
-        stream = nil
-    }
-
-    func stream(_ stream: SCStream, didStopWithError error: Error) {
-        feed.continuation.finish(throwing: error)
-    }
-
-    func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .audio, buffer.isValid, buffer.numSamples > 0,
-              let description = buffer.formatDescription,
-              let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
-              let data = buffer.dataBuffer else { return }
-        guard format.mSampleRate == 48000, format.mChannelsPerFrame == 1,
-              format.mBitsPerChannel == 32, format.mFormatFlags & kAudioFormatFlagIsFloat != 0 else {
-            feed.continuation.finish(throwing: Failure("Expected mono 48 kHz floating-point audio."))
-            return
-        }
-        var floats = [Float](repeating: 0, count: buffer.numSamples)
-        let status = floats.withUnsafeMutableBytes {
-            CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
-        }
-        guard status == noErr else { return }
-        receive(resampler.convert(floats))
+        system?.stop()
+        system = nil
     }
 
     func receive(_ mono: [Float]) {

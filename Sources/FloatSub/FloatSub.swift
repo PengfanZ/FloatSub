@@ -1,5 +1,4 @@
 import SwiftUI
-import ScreenCaptureKit
 import CaptionCore
 
 @main
@@ -74,8 +73,9 @@ final class Session: ObservableObject {
             var dialogue = Dialogue()
             var showingDraft = false
             var failure: LocalizedStringResource?
+            var silence: Task<Void, Error>?
             do {
-                let display = try await Audio.requestDisplay()
+                try await Audio.requestAccess()
                 try Task.checkCancellation()
                 preparationStarted = preparationStarted ?? Date()
                 status = "Preparing models…"
@@ -87,9 +87,20 @@ final class Session: ObservableObject {
                 try Task.checkCancellation()
                 preparationStarted = nil
                 status = "Starting system audio…"
-                try await capture.start(on: display)
+                try await capture.start()
                 try Task.checkCancellation()
-                status = source.map { "Listening for \(shownName($0.id))…" } ?? "Detecting language…"
+                let listening: LocalizedStringResource = source.map { "Listening for \(shownName($0.id))…" } ?? "Detecting language…"
+                status = listening
+                silence = Task { [weak self] in
+                    try await Task.sleep(for: .seconds(6))
+                    guard !capture.heardSound else { return }
+                    // macOS reports no error when access is off. The sound is only silent.
+                    self?.needsPermission = true
+                    self?.setStatus("No sound yet. If something is playing, allow FloatSub in Screen & System Audio Recording, then quit and reopen it.")
+                    while !capture.heardSound { try await Task.sleep(for: .milliseconds(500)) }
+                    self?.needsPermission = false
+                    self?.setStatus(listening)
+                }
                 try await CaptionPipeline.run(recognize: { [models] in
                     try await capture.recognizeNext(using: models, source: source?.id)
                 }) { line in
@@ -127,15 +138,12 @@ final class Session: ObservableObject {
                 }
             } catch {
                 if !Task.isCancelled {
-                    if (error as? SCStreamError)?.code == .userDeclined {
-                        needsPermission = true
-                        failure = "Allow FloatSub in Screen & System Audio Recording, then quit and reopen FloatSub."
-                    } else {
-                        failure = "\(error.localizedDescription)"
-                    }
+                    failure = "\(error.localizedDescription)"
                 }
             }
             preparationStarted = nil
+            silence?.cancel()
+            needsPermission = false
             await capture.stop()
             hide()
             busy = false

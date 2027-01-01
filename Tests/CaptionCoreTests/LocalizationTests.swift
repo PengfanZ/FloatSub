@@ -16,9 +16,9 @@ struct LocalizationTests {
 
     /// Text shown in the app starts with a capital letter. Other literals are identifiers, or names that stay the same.
     static func shownText() throws -> Set<String> {
-        let same: Set = ["FloatSub", "FloatSubPosition", "FloatSub.Audio", "Qwen3-ASR 0.6B  ·  Qwen3 4B", "Qwen3-4B-Q4_K_M.gguf"]
+        let same: Set = ["FloatSub", "FloatSubPosition", "Qwen3-ASR 0.6B  ·  Qwen3 4B", "Qwen3-4B-Q4_K_M.gguf"]
         var found = Set<String>()
-        for name in ["FloatSub", "Models", "Audio"] {
+        for name in ["FloatSub", "Models", "Audio", "SystemAudio"] {
             let source = try String(contentsOf: root.appending(path: "Sources/FloatSub/\(name).swift"), encoding: .utf8)
             for match in source.matches(of: #/"([A-Z][^"\n]*)"/#) {
                 found.insert(String(match.1).replacing(#/\\\((?:[^()]|\([^()]*\))*\)/#, with: "%@"))

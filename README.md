@@ -4,7 +4,7 @@
 
 **English** | [简体中文](README.zh-CN.md) | [Website](https://pengfanz.github.io/FloatSub/)
 
-[**Download for Mac**](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip) (Apple silicon, macOS 14 or later)
+[**Download for Mac**](https://github.com/PengfanZ/FloatSub/releases/latest/download/FloatSub.zip) (Apple silicon, macOS 14.4 or later)
 
 ![FloatSub showing live English subtitles over a video with Japanese speech](docs/media/demo-en.gif)
 
@@ -61,7 +61,8 @@ Subtitles can be Simplified or Traditional Chinese. Choose **Original** to show 
 - **Speed:** in test clips on an M1 Pro, the first words appeared about 2 to 3 seconds after someone started speaking.
 - **Translation timing.** By default, translations appear as you speak and can change as more words arrive. Turn off **Translate unfinished phrases** to see the original immediately and wait for a complete translation after a pause or four seconds of speech.
 - **Music and noise** can cause wrong captions, and a busy Mac may skip lines.
-- **Some video will not work.** Protected (DRM) video, exclusive full screen and some Spaces may block the audio or the captions. Try a normal window first.
+- **Protected (DRM) video:** FloatSub captures sound only, never your screen, so the picture stays visible. This was checked with a live game in Safari. Other players may differ.
+- **Full screen:** exclusive full screen and some Spaces may hide the captions. Try a normal window first.
 - **All sound is included.** FloatSub hears every app, including calls. Start it only when you want captions for what is playing.
 
 ## Help and feedback
