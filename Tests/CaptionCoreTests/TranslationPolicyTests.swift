@@ -8,9 +8,10 @@ struct TranslationPolicyTests {
         #expect(pending == .pending)
         let final = d.action(for: "行きません", source: "ja", target: .english, finished: true, translateDrafts: false)
         guard case let .translate(prompt) = final else { Issue.record("Missing final translation"); return }
-        #expect(!prompt.contains("Context:"))
+        #expect(!prompt.contains("Context"))
         #expect(prompt.contains("<|im_start|>user\n行きません<|im_end|>"))
         #expect(!prompt.contains("行きます"))
+        d.translated("I won't go.")
         let next = d.prompt(for: "本当です", source: "ja", target: .english)
         #expect(next?.contains("行きません") == true)
     }
@@ -18,6 +19,7 @@ struct TranslationPolicyTests {
     @Test func draftsTranslateByDefaultAndStayOutOfHistory() {
         var d = Dialogue()
         _ = d.prompt(for: "京都", source: "ja", target: .english)
+        d.translated("Kyoto")
         let draft = d.action(for: "大阪", source: "ja", target: .english, finished: false)
         guard case let .translate(prompt) = draft else { Issue.record("Missing draft"); return }
         #expect(!prompt.contains("京都"))
