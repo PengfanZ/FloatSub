@@ -16,6 +16,13 @@ private func shownName(_ code: String) -> String {
     CaptionLanguage.displayName(code, in: Bundle.main.preferredLocalizations.first ?? "en")
 }
 
+/// A speech pack that is not on this Mac and can't be downloaded now. Only the first use needs the internet.
+struct MissingPack: LocalizedError {
+    let language: String
+    var message: LocalizedStringResource { "\(shownName(language)) isn’t downloaded yet. Connect to the internet once to get it." }
+    var errorDescription: String? { String(localized: message) }
+}
+
 @MainActor
 final class Session: ObservableObject {
     @Published var status: LocalizedStringResource = "Ready"
@@ -127,9 +134,19 @@ final class Session: ObservableObject {
         var dialogue = Dialogue()
         var showingDraft = false
         var detected: String?
+        var missing: String?
         try await CaptionPipeline.run(recognize: { [streaming = capture.streaming] in
             try await streaming?.next()
         }) { line in
+            if let pack = line.missing {
+                status = pack.message
+                // Once over the video is enough. The menu keeps saying it until captions return.
+                if missing != pack.language { update { $0 = Captions(notice: String(localized: pack.message)) } }
+                missing = pack.language
+                detected = nil
+                showingDraft = false
+                return
+            }
             let clip = line.clip
             let outdated = line.outdated
             let text = line.newest?() ?? line.text
@@ -139,6 +156,7 @@ final class Session: ObservableObject {
                 update { $0.discard() }
             }
             guard clip.accepts(text), !outdated() else { return }
+            missing = nil
             if source == nil && (clip.finished || detected != line.language) {
                 detected = line.language
                 status = "Detected · \(shownName(line.language))"

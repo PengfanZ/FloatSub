@@ -28,11 +28,24 @@ enum TinyAssets {
         "silero_vad.onnx": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
     ]
 
+    /// A network without internet can hang, so give up when nothing arrives for 10 s.
+    private static let downloads: URLSession = {
+        let settings = URLSessionConfiguration.default
+        settings.timeoutIntervalForRequest = 10
+        return URLSession(configuration: settings)
+    }()
+
+    /// Throws `MissingPack` if the pack is not cached and can't be downloaded.
     static func load(_ language: String, cachedOnly: Bool = false) async throws -> TinyDecoder {
         guard let name = SpeechPack.filename(language) else { throw CocoaError(.fileReadUnsupportedScheme) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let model = try await asset(name, cachedOnly: cachedOnly)
-        let detector = try await asset(vad, cachedOnly: cachedOnly)
+        let model: URL, detector: URL
+        do {
+            model = try await asset(name, cachedOnly: cachedOnly)
+            detector = try await asset(vad, cachedOnly: cachedOnly)
+        } catch is URLError {
+            throw MissingPack(language: language)
+        }
         try Task.checkCancellation()
         return try TinyDecoder(model: model, vad: detector, language: language)
     }
@@ -55,7 +68,7 @@ enum TinyAssets {
         if valid(url) { return url }
         if cachedOnly { throw CocoaError(.fileNoSuchFile) }
         let remote = URL(string: "https://raw.githubusercontent.com/dkaraush/tinyasr/\(revision)/models/\(name).gz")!
-        let (archive, response) = try await URLSession.shared.download(from: remote)
+        let (archive, response) = try await downloads.download(from: remote)
         defer { try? FileManager.default.removeItem(at: archive) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let part = folder.appending(path: UUID().uuidString)

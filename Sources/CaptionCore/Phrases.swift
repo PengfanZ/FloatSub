@@ -64,6 +64,7 @@ public struct Captions: Equatable, Sendable {
     public private(set) var source = ""
     public private(set) var translation = ""
     private var finished = false
+    private var isNotice = false
     /// The words that `translation` belongs to. A newer `source` may still be waiting for its own.
     private var translatedSource = ""
     private var draft = Draft()
@@ -81,11 +82,18 @@ public struct Captions: Equatable, Sendable {
         translatedSource = source
     }
 
+    /// A message from the app in place of captions. The next line replaces it.
+    public init(notice: String) {
+        translation = notice
+        isNotice = true
+    }
+
     public var isEmpty: Bool { previous.isEmpty && source.isEmpty && translation.isEmpty }
 
     /// Shows the original words at once, even while an older translation is still below them.
     /// A finished line moves up to make room.
     public mutating func hear(_ line: String, translating: Bool) {
+        if isNotice { self = Captions() }
         if finished {
             if !translation.isEmpty { previous = translation }
             source = ""

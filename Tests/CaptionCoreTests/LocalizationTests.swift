@@ -14,13 +14,13 @@ struct LocalizationTests {
         return try #require(plist as? [String: String])
     }
 
-    /// Text shown in the app starts with a capital letter. Other literals are identifiers, or names that stay the same.
+    /// Text shown in the app starts with a capital letter or a name. Other literals are identifiers, or names that stay the same.
     static func shownText() throws -> Set<String> {
-        let same: Set = ["FloatSub", "FloatSubPosition", "Qwen3-4B-Q4_K_M.gguf"]
+        let same: Set = ["FloatSub", "FloatSubPosition", "Qwen3-4B-Q4_K_M.gguf", "%@"]
         var found = Set<String>()
         for name in ["FloatSub", "Models", "Audio", "SystemAudio"] {
             let source = try String(contentsOf: root.appending(path: "Sources/FloatSub/\(name).swift"), encoding: .utf8)
-            for match in source.matches(of: #/"([A-Z][^"\n]*)"/#) {
+            for match in source.matches(of: #/"((?:[A-Z]|\\\()[^"\n]*)"/#) {
                 found.insert(String(match.1).replacing(#/\\\((?:[^()]|\([^()]*\))*\)/#, with: "%@"))
             }
         }
@@ -30,6 +30,7 @@ struct LocalizationTests {
     @Test(arguments: languages) func everyTextIsTranslated(language: String) throws {
         let shown = try Self.shownText()
         #expect(shown.contains("Start captions") && shown.contains("Listening for %@…"))
+        #expect(shown.contains("%@ isn’t downloaded yet. Connect to the internet once to get it."))
         let translated = try Self.strings(language)
         #expect(shown.subtracting(translated.keys).sorted() == [], "missing in \(language)")
         #expect(Set(translated.keys).subtracting(shown).sorted() == [], "no longer used in \(language)")
