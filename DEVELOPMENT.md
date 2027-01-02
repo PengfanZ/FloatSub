@@ -87,4 +87,8 @@ The app downloads TinyASR packs and `tinylid` from a pinned GitHub commit and ve
 
 System or app changes may cause the Metal kernels to compile again. The elapsed timer includes preparation time. The file check above reports model setup, recognition and translation times separately from the deliberate waits for subtitle dismissal.
 
-After setup, quit and relaunch with Wi-Fi off to check offline operation. If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.
+After setup, quit and relaunch with Wi-Fi off to check offline operation. When a pack is missing, FloatSub names the language instead of captioning it with another pack. It keeps detecting, so captions return when the language changes back or the download succeeds. A download gives up after 10 seconds without data.
+
+To test a missing pack without changing your own cache, copy the application support folder to another home, leave the pack out, and replay a file with `CFFIXED_USER_HOME` set to that home. Block the network with `sandbox-exec`. Denying `network*` alone makes downloads time out. Also denying the Mach service `com.apple.dnssd.service` makes them fail at once, as with Wi-Fi off. Send stderr to a file, because an unread pipe fills up and blocks the app.
+
+If a download was interrupted, reconnect and retry. To reset the model cache, quit and move the FloatSub application support folder aside.

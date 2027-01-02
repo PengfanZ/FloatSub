@@ -10,6 +10,8 @@ final class Audio {
         let language: String
         let outdated: @Sendable () -> Bool
         var newest: (@Sendable () -> String?)? = nil
+        /// Set instead of any text when this language can't be captioned yet.
+        var missing: MissingPack? = nil
     }
 
     private var system: SystemAudio?

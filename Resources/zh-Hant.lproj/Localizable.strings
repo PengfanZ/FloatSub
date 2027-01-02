@@ -38,6 +38,7 @@
 "Couldn’t preload models. Press Start to retry." = "無法預先載入模型。請按一下「開始字幕」重試。";
 "No sound yet. If something is playing, allow FloatSub in Screen & System Audio Recording, then quit and reopen it." = "沒有聽到聲音。如果正在播放，請在「螢幕與系統錄音」中允許 FloatSub，然後結束並重新打開。";
 "Couldn’t capture system audio (error %@)." = "無法擷取系統音訊（錯誤 %@）。";
+"%@ isn’t downloaded yet. Connect to the internet once to get it." = "%@語音包尚未下載。請連線網路一次以完成下載。";
 "Qwen download failed. Check the connection and retry." = "Qwen 下載失敗。請檢查網路連線後重試。";
 "Incomplete or changed Qwen model. Retry the download." = "Qwen 模型不完整或已變更。請重新下載。";
 "Qwen unavailable." = "Qwen 無法使用。";

@@ -9,6 +9,7 @@ final class TinyStream: @unchecked Sendable {
     private struct Queue {
         var lines = [(clip: Clip, text: String, language: String)]()
         var draft: (text: String, language: String)?
+        var missing: MissingPack?
         var generation = 0
         var stopped = false
         var loading: Task<Void, Never>?
@@ -69,7 +70,6 @@ final class TinyStream: @unchecked Sendable {
         if decoder != nil { held = replay }
         pending.removeAll()
         loading = true
-        let current = decoder
         decoder = nil
         queue.withLock {
             $0.generation += 1
@@ -82,12 +82,8 @@ final class TinyStream: @unchecked Sendable {
                         self.save(next.language)
                     }
                 } catch {
-                    // Without the new pack, perhaps offline, keep captioning with the old one.
-                    guard let current, !Task.isCancelled else { return stop(error) }
-                    worker.async {
-                        self.detection.restore(current.language)
-                        self.begin(current)
-                    }
+                    guard let missing = error as? MissingPack, !Task.isCancelled else { return stop(error) }
+                    worker.async { self.skip(missing) }
                 }
             }
         }
@@ -97,11 +93,24 @@ final class TinyStream: @unchecked Sendable {
         if remember && !queue.withLock({ $0.stopped }) { UserDefaults.standard.set(language, forKey: "lastSpeechLanguage") }
     }
 
+    /// Without its pack, perhaps offline, another language's pack would only write nonsense.
+    /// Say so and detect again: the language may change, or the connection may return.
+    private func skip(_ missing: MissingPack) {
+        guard !queue.withLock({ $0.stopped }) else { return }
+        loading = false
+        held = []
+        detection.restore(nil)
+        queue.withLock { $0.missing = missing }
+        feed.continuation.yield()
+        if draining { feed.continuation.finish() }
+    }
+
     /// Decode what was said while the pack was loading, faster than it was spoken.
     private func begin(_ next: TinyDecoder) {
         guard !queue.withLock({ $0.stopped }) else { return }
         decoder = next
         loading = false
+        queue.withLock { $0.missing = nil }
         replay = []
         phrases = Phrases()
         voiced = 0
@@ -195,6 +204,10 @@ final class TinyStream: @unchecked Sendable {
             }
             if let final {
                 return Audio.Recognition(clip: final.clip, text: final.text, language: final.language, outdated: { false })
+            }
+            if let missing = queue.withLock({ q in defer { q.missing = nil }; return q.missing }) {
+                return Audio.Recognition(clip: Clip(samples: [], finished: true), text: "", language: missing.language,
+                                         outdated: { false }, missing: missing)
             }
             if let draft {
                 return Audio.Recognition(clip: Clip(samples: [], finished: false), text: draft.text,

@@ -262,4 +262,13 @@ struct PhraseTests {
         let start = split.convert(Array(samples.prefix(512)))
         #expect(start + split.convert(Array(samples.dropFirst(512))) == expected)
     }
+
+    @Test func noticeGivesWayToTheNextLine() {
+        var captions = Captions(notice: "Korean isn’t downloaded yet.")
+        #expect(captions.translation == "Korean isn’t downloaded yet.")
+        #expect(!captions.isEmpty)
+        captions.hear("Good morning.", translating: true)
+        #expect(captions.source == "Good morning.")
+        #expect(captions.translation.isEmpty && captions.previous.isEmpty)
+    }
 }

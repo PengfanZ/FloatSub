@@ -22,7 +22,7 @@
 - **Shows words while people speak.** The original words appear first, then the translation fills in below them.
 - **19 spoken languages.** Pick one or let FloatSub detect it, then choose from 21 subtitle languages.
 - **Private.** Speech recognition and translation run on your Mac. FloatSub does not save audio or transcripts.
-- **Offline after setup.** Each language pack downloads once.
+- **Offline after setup.** Each language pack downloads once. If you play a language whose pack is missing while you are offline, FloatSub tells you which one.
 - **No extra audio driver.** FloatSub uses the audio capture built into macOS.
 
 ## Install
